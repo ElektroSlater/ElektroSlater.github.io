@@ -147,3 +147,6 @@ body.gesperrt > *:not(.sperre):not(.dlg-bg) { visibility: hidden; }
 .pe-hilfe { font-size: 12px; padding: 3px 12px; }
 
 .unten .btn { font-size: 16px; min-width: 0; } @media (max-width: 430px) { .unten { gap: 6px; padding-left: 8px; padding-right: 8px; } .unten .btn { font-size: 14px; padding: 6px 4px; } }
+
+.wd-ok, .wd-fehler { padding: 10px 12px; border-radius: 10px; margin: 6px 0 10px; font-size: 15px; } .wd-ok { background: rgba(62,207,122,.14); color: var(--ok); } .wd-fehler { background: rgba(255,107,74,.15); color: var(--bad); font-weight: 600; }
+input.fehlt { border: 2px solid var(--bad); background: rgba(255,107,74,.08); }

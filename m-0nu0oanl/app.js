@@ -111,8 +111,9 @@
   const RAUM_LISTE = ["Flur", "Diele", "Wohnzimmer", "Esszimmer", "Küche", "Speisekammer", "Bad", "Gäste-WC", "WC", "Schlafzimmer", "Kinderzimmer", "Arbeitszimmer", "Gästezimmer", "Ankleide", "Abstellraum", "Hauswirtschaftsraum", "Hobbyraum", "Keller", "Heizungsraum", "Waschküche", "Werkstatt", "Garage", "Dachboden", "Treppenhaus", "Balkon", "Terrasse", "Garten", "Außen", "Verteiler", "Büro", "Laden"];
   const RAUMWORTE = [...new Set([...RAUM_LISTE, ...D.raeume, "HWR", "Speis", "Gang", "Eingang", "Partyraum", "Fitnessraum", "Spielzimmer", "Wintergarten", "Carport", "Technikraum", "Lager"])];
   function zahlenNormal(t) {
-    t = t.toLowerCase().replace(/(\d)\s*komma\s*(\d)/g, "$1,$2").replace(/(\d)\.(\d)/g, "$1,$2");
+    t = t.toLowerCase().replace(/(\d)\.(\d)/g, "$1,$2");
     t = t.replace(new RegExp(B.slice(0, -1) + ")(" + Object.keys(ZAHLW).sort((a, b) => b.length - a.length).join("|") + ")" + E, "g"), (m, w) => m.slice(0, m.length - w.length) + ZAHLW[w]);
+    t = t.replace(/(\d)\s*komma\s*(\d)/g, "$1,$2");
     t = t.replace(/(\d+)\s*(?:meter|m)\s*(\d{1,2})(?!\d|,|\s*(?:mal|x|×|stück)|\s*[a-zäöüß-]*(?:steck|schalt|dose|lass|melder|spot|leuchte|lampe|leiste|roll|netz|lan\b|herd|taster|dimmer|anschl))/g, (m, a, b) => `${a},${b.padStart(2, "0")} meter`);
     t = t.replace(/(\d+(?:,\d+)?)\s*(?:zentimeter|cm)/g, (m, a) => `${zahl(parseFloat(a.replace(",", ".")) / 100)} meter`);
     return t;
@@ -606,27 +607,32 @@
     const ok = await dialog(`<p class="frage">📐 Wand-Skizze · ${esc(raumN)}</p>
       <p class="muted" style="font-size:14px">Mit dem Laser messen und hier sprechen, z. B.: „Breite 4,20 Höhe 2,50, Tür 80 von links 90 breit, Fenster 2,10 von links 1,20 breit Brüstung 90“</p>
       <textarea class="wd-diktat" rows="3" style="width:100%" placeholder="Hier tippen → 🎤 der Tastatur → sprechen"></textarea><button class="btn sm" data-x="lesen" style="margin:6px 0 10px">✔ Übernehmen</button>
-      <div class="wd-form"></div>
+      <div class="wd-meldung"></div><div class="wd-form"></div>
       <div class="btns"><button class="btn volt" data-x="ok">Wand zeichnen → Schalter einsetzen</button><button class="btn" data-v="">Abbrechen</button></div>`, (dl, zu) => {
       const form = () => {
         $(".wd-form", dl).innerHTML = `<div class="grid2"><label>Wand Nr.<select data-w="wand">${["1", "2", "3", "4", "5", "6"].map((n) => `<option ${w.wand === n ? "selected" : ""}>${n}</option>`).join("")}</select></label><span></span><label>Breite (m)<input data-w="b" inputmode="decimal" value="${w.b ? mDE(w.b / 100) : ""}" placeholder="4,20"></label><label>Höhe (m)<input data-w="hw" inputmode="decimal" value="${w.hw ? mDE(w.hw / 100) : ""}" placeholder="2,50"></label></div>
           ${w.oeff.map((o, i) => `<div class="wd-oe"><b>${OEFF[o.art]}</b><label>ab links (cm)<input data-o="${i}" data-k="x" inputmode="decimal" value="${o.x ?? ""}"></label><label>Breite<input data-o="${i}" data-k="b" inputmode="decimal" value="${o.b ?? ""}"></label><label>Höhe<input data-o="${i}" data-k="h" inputmode="decimal" value="${o.h ?? ""}"></label>${o.art === "fenster" ? `<label>Brüstung<input data-o="${i}" data-k="br" inputmode="decimal" value="${o.br ?? ""}"></label>` : ""}<button class="btn sm danger" data-del="${i}">✕</button></div>`).join("")}
           <div class="row" style="margin-top:8px">${Object.entries(OEFF).map(([k, t]) => `<button class="btn sm" data-neu="${k}">+ ${t}</button>`).join("")}</div>`;
         $$("[data-w]", dl).forEach((i) => (i.onchange = () => { w[i.dataset.w] = i.dataset.w === "wand" ? i.value : zahlCm(i.value); }));
-        $$("[data-o]", dl).forEach((i) => (i.onchange = () => { w.oeff[+i.dataset.o][i.dataset.k] = zahlCm(i.value); if (i.dataset.k === "x" && w.oeff[+i.dataset.o][i.dataset.k] != null && w.oeff[+i.dataset.o].x < 10 && i.value.indexOf(",") < 0) w.oeff[+i.dataset.o].x = Math.round(parseFloat(i.value)); }));
+        $$("[data-o]", dl).forEach((i) => (i.onchange = () => { i.classList.toggle("fehlt", !i.value); w.oeff[+i.dataset.o][i.dataset.k] = zahlCm(i.value); if (i.dataset.k === "x" && w.oeff[+i.dataset.o][i.dataset.k] != null && w.oeff[+i.dataset.o].x < 10 && i.value.indexOf(",") < 0) w.oeff[+i.dataset.o].x = Math.round(parseFloat(i.value)); }));
         $$("[data-del]", dl).forEach((b) => (b.onclick = () => { w.oeff.splice(+b.dataset.del, 1); form(); }));
         $$("[data-neu]", dl).forEach((b) => (b.onclick = () => { w.oeff.push(wandStandard({ art: b.dataset.neu, x: null })); form(); }));
       };
       form();
+      const meld = (html, ok) => { const m = $(".wd-meldung", dl); m.innerHTML = html ? `<div class="${ok ? "wd-ok" : "wd-fehler"}">${html}</div>` : ""; if (html) m.scrollIntoView({ block: "nearest", behavior: "smooth" }); };
       $('[data-x="lesen"]', dl).onclick = () => {
         const r = wandVerstehen($(".wd-diktat", dl).value); if (r.b) w.b = r.b; if (r.hw) w.hw = r.hw; if (r.wand) w.wand = r.wand;
         r.oeff.forEach((o) => { if (o.vonRechts != null && w.b && o.b) o.x = w.b - o.vonRechts - o.b; w.oeff.push(wandStandard(o)); });
-        $(".wd-diktat", dl).value = ""; form(); toast(`✓ ${[r.b && "Breite", r.hw && "Höhe", r.oeff.length && r.oeff.length + " Öffnung(en)"].filter(Boolean).join(", ") || "nichts erkannt – bitte ins Formular tippen"}`);
+        $(".wd-diktat", dl).value = ""; form();
+        const erk = [r.b && `Breite ${mDE(r.b / 100)} m`, r.hw && `Höhe ${mDE(r.hw / 100)} m`, ...r.oeff.map((o) => `${OEFF[o.art]}${o.x != null ? ` ${o.x} cm von links` : " ⚠️ Abstand von links fehlt"}${o.b ? `, ${o.b} breit` : ""}`)].filter(Boolean);
+        meld(erk.length ? `✓ Verstanden: ${erk.join(" · ")}${r.oeff.some((o) => o.x == null) ? "<br>👉 Bitte den Abstand unten ins rot markierte Feld tippen." : ""}` : "Nichts erkannt – sag z. B. „Breite 4,20 Höhe 2,50“ oder tippe die Werte unten ein.", erk.length && !r.oeff.some((o) => o.x == null));
+        $$('[data-k="x"]', dl).forEach((i) => { if (!i.value) i.classList.add("fehlt"); });
       };
       $('[data-x="ok"]', dl).onclick = () => {
         $$("input", dl).forEach((i) => i.dispatchEvent(new Event("change")));
-        if (!w.b || !w.hw) return toast("Bitte Breite und Höhe der Wand eintragen");
-        for (const o of w.oeff) if (o.x == null) return toast(`${OEFF[o.art]}: Abstand von links fehlt`);
+        if (!w.b || !w.hw) { $$('[data-w="b"], [data-w="hw"]', dl).forEach((i) => { if (!i.value) i.classList.add("fehlt"); }); return meld("⚠️ Bitte <b>Breite und Höhe</b> der Wand eintragen."); }
+        const fehlt = w.oeff.findIndex((o) => o.x == null);
+        if (fehlt >= 0) { const i = $(`[data-o="${fehlt}"][data-k="x"]`, dl); if (i) { i.classList.add("fehlt"); i.focus(); } return meld(`⚠️ <b>${OEFF[w.oeff[fehlt].art]}:</b> Abstand von links fehlt (in cm, von der linken Wandkante bis zur ${w.oeff[fehlt].art === "tuer" ? "Tür" : "Kante"}). Nicht gemessen? Dann die ${OEFF[w.oeff[fehlt].art]} mit ✕ entfernen.`); }
         zu(true);
       };
     });
