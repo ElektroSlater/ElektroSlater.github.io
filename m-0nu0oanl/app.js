@@ -193,27 +193,35 @@
     $('[data-a="neu"]', el).onclick = async (e) => { e.preventDefault(); const p = await neuesProjekt(); if (p) location.hash = "projekt/" + p.id; };
     $('[data-a="kunden"]', el).onchange = (e) => kundenLaden(e.target.files[0]);
   }
-  async function kundenLaden(file) {
+  async function kundenLaden(file, still) {
     if (!file) return;
     try {
       const d = JSON.parse(await file.text()); if (d.format !== "slater-kunden-v1") throw new Error("Falsche Datei");
-      localStorage.setItem(K_KEY, JSON.stringify({ stand: d.stand, kunden: d.kunden, preise: d.preise || null })); toast(`✓ ${d.kunden.length} Kunden${d.preise ? " + Preise" : ""} geladen`); route();
+      localStorage.setItem(K_KEY, JSON.stringify({ stand: d.stand, kunden: d.kunden, preise: d.preise || null })); toast(`✓ ${d.kunden.length} Kunden${d.preise ? " + Preise" : ""} geladen`); if (!still) route();
     } catch (e) { frage("Das ist nicht die Kundenliste", "Bitte die Datei „Kunden für iPad und iPhone.json“ aus iCloud Drive → Elektro Slater → Mobil wählen.", [["ok", "OK", "volt"]]); }
   }
+  const normName = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss").replace(/(.)\1+/g, "$1").replace(/h(?=[^aeiouy]|$)/g, "").replace(/[^a-z0-9 ]/g, "");
+  function aehnlich(a, b) { a = normName(a); b = normName(b); if (!a || !b) return false; if (b.includes(a) || a.includes(b)) return true; if (Math.abs(a.length - b.length) > 2) return false; let d = 0; for (let i = 0, j = 0; i < a.length || j < b.length; i++, j++) { if (a[i] !== b[j]) { d++; if (a[i + 1] === b[j]) j--; else if (a[i] === b[j + 1]) i--; } if (d > 2) return false; } return true; }
   function kundenSuche(q) {
     q = q.toLowerCase().replace(/^(herr|frau|familie|firma)\s+/, "").trim(); if (q.length < 2) return [];
     const w = q.split(/\s+/);
-    return kundenBuero().kunden.filter((k) => { const s = [k.firma, k.vorname, k.name, k.strasse, k.ort, k.nr].join(" ").toLowerCase(); return w.every((x) => s.includes(x)); }).slice(0, 6);
+    const alle = kundenBuero().kunden;
+    const genau = alle.filter((k) => { const s = [k.firma, k.vorname, k.name, k.strasse, k.ort, k.nr].join(" ").toLowerCase(); return w.every((x) => s.includes(x)); });
+    if (genau.length) return genau.slice(0, 6);
+    return alle.filter((k) => w.every((x) => [k.firma, k.vorname, k.name].filter(Boolean).some((t) => String(t).split(/\s+/).some((y) => aehnlich(x, y))))).slice(0, 6);
   }
   const kundeUebernehmen = (k) => ({ bueroId: k.id, nr: k.nr, name: kName(k), anrede: k.anrede || "", strasse: k.strasse || "", plz: k.plz || "", ort: k.ort || "", tel: k.tel || "", mail: k.mail || "", notiz: k.notiz || "" });
   async function neuesProjekt() {
     return dialog(`<p class="frage">Für welchen Kunden?</p><p class="muted">Namen tippen oder 🎤 auf der Tastatur und sprechen – Kunden aus dem Büro erscheinen darunter.</p>
-      <input class="kq" placeholder="z. B. Müller" autocomplete="off"><div class="treffer" style="margin-top:8px"></div>
+      ${kundenBuero().kunden.length ? `<p class="muted" style="font-size:13px">👥 ${kundenBuero().kunden.length} Kunden aus dem Büro geladen (Stand ${dDE(kundenBuero().stand)}).</p>` : `<div class="naechst" style="font-size:14px">⚠️ <span><b>Kundenliste fehlt</b> auf diesem Gerät – sonst werden Büro-Kunden nicht gefunden. <label class="btn sm" style="margin-top:6px">🔄 Jetzt laden<input type="file" accept=".json,application/json" hidden data-a="kl"></label></span></div>`}
+      <input class="kq" placeholder="z. B. Müller" autocomplete="off" enterkeyhint="search"><div class="treffer" style="margin-top:8px"></div>
       <div class="btns"><button class="btn volt" data-x="neu">+ Neuer Kunde (nur Name)</button><button class="btn" data-v="">Abbrechen</button></div>`, (dl, zu) => {
       const inp = $(".kq", dl), tr = $(".treffer", dl);
       const zeig = () => { const t = kundenSuche(inp.value); tr.innerHTML = t.map((k, i) => `<button class="btn" style="width:100%;justify-content:flex-start;margin:4px 0" data-i="${i}">👤 <b>${esc(kName(k))}</b>&nbsp;<span class="muted">${esc([k.strasse, k.ort].filter(Boolean).join(", "))}</span></button>`).join("") || (inp.value.length > 1 && kundenBuero().kunden.length ? `<p class="muted">Kein Kunde aus dem Büro gefunden – dann „Neuer Kunde“.</p>` : "");
         $$("[data-i]", tr).forEach((b) => (b.onclick = async () => zu(await anlegen(kundeUebernehmen(t[+b.dataset.i]))))); };
       inp.oninput = zeig; setTimeout(() => inp.focus(), 200);
+      inp.addEventListener("keydown", async (ev) => { if (ev.key !== "Enter") return; ev.preventDefault(); const t = kundenSuche(inp.value); if (t.length === 1) zu(await anlegen(kundeUebernehmen(t[0]))); else if (!t.length && inp.value.trim()) { inp.blur(); toast(kundenBuero().kunden.length ? "Kein Büro-Kunde gefunden – unten „+ Neuer Kunde“" : "Kundenliste fehlt – oben „Jetzt laden“"); } else inp.blur(); });
+      const kl = $('[data-a="kl"]', dl); if (kl) kl.onchange = async (ev) => { await kundenLaden(ev.target.files[0], true); zu(null); setTimeout(() => $('[data-a="neu"]') && $('[data-a="neu"]').click(), 300); };
       $('[data-x="neu"]', dl).onclick = async () => zu(await anlegen({ name: inp.value.trim() }));
     });
   }
@@ -730,13 +738,15 @@
 
   async function kundeBearbeiten(p) {
     const k = { ...p.kunde };
-    return dialog(`<p class="frage">👤 Kunde</p>${kundenBuero().kunden.length ? `<label>Im Büro suchen<input class="kq" placeholder="Name …" autocomplete="off"></label><div class="treffer"></div><hr style="border-color:var(--line)">` : ""}
+    return dialog(`<p class="frage">👤 Kunde</p>${kundenBuero().kunden.length ? `<label>Mit Kunde aus dem Büro verknüpfen<input class="kq" placeholder="Name …" autocomplete="off" value="${esc(k.bueroId ? "" : k.name || "")}"></label><div class="treffer"></div><hr style="border-color:var(--line)">` : `<div class="naechst" style="font-size:14px">⚠️ <span>Kundenliste aus dem Büro fehlt. <label class="btn sm">🔄 Laden<input type="file" accept=".json,application/json" hidden data-a="kl2"></label></span></div>`}
       <label>Name<input data-k="name"></label><div class="grid2"><label>Straße<input data-k="strasse"></label><label>Ort<input data-k="ort"></label><label>PLZ<input data-k="plz" inputmode="numeric"></label><label>Telefon<input data-k="tel" type="tel"></label></div>
       <label>Notiz<input data-k="notiz" placeholder="Klingel, Parken, Hund …"></label>
       <div class="btns"><button class="btn volt" data-x="ok">Speichern</button><button class="btn" data-v="">Abbrechen</button></div>`, (dl, zu) => {
       const fill = () => $$("[data-k]", dl).forEach((i) => (i.value = k[i.dataset.k] || "")); fill();
       $$("[data-k]", dl).forEach((i) => (i.oninput = () => { k[i.dataset.k] = i.value; if (i.dataset.k === "name" && k.bueroId) { delete k.bueroId; delete k.nr; } }));
+      const kl2 = $('[data-a="kl2"]', dl); if (kl2) kl2.onchange = async (ev) => { await kundenLaden(ev.target.files[0], true); zu(false); setTimeout(() => $('[data-a="kunde"]') && $('[data-a="kunde"]').click(), 300); };
       const q = $(".kq", dl); if (q) q.oninput = () => { const t = kundenSuche(q.value); $(".treffer", dl).innerHTML = t.map((x, i) => `<button class="btn sm" style="margin:4px 4px 0 0" data-i="${i}">👤 ${esc(kName(x))} · ${esc(x.ort || "")}</button>`).join(""); $$("[data-i]", dl).forEach((b) => (b.onclick = () => { Object.assign(k, kundeUebernehmen(t[+b.dataset.i])); fill(); toast("✓ Kunde aus dem Büro übernommen"); })); };
+      if (q && q.value) q.oninput();
       $('[data-x="ok"]', dl).onclick = () => { p.kunde = k; zu(true); };
     });
   }
