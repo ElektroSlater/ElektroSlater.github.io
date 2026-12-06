@@ -650,11 +650,18 @@
       const d = document.createElement("div"); d.className = "pe"; document.body.appendChild(d);
       d.innerHTML = `<div class="pe-top"><button class="btn sm" data-a="abbr">Abbrechen</button><span class="pe-wand">Wand: ${["", "1", "2", "3", "4"].map((w) => `<button data-w="${w}">${w || "–"}</button>`).join("")}</span>${e.wandDaten ? `<button class="btn sm" data-a="wmass">📐 Maße ändern</button>` : `<button class="btn sm" data-a="mess">📏 Wand vermessen</button>`}<button class="btn sm" data-a="zonen">🧭 Zonen</button><button class="btn sm" data-a="undo">↶</button><button class="btn sm volt" data-a="ok">✔ Fertig</button></div>
         <div class="pe-hilfe">1. Symbol unten wählen → 2. auf die ${e.wandDaten ? "Wand" : "Foto-Stelle"} tippen → 3. mit Finger/Stift verschieben. Antippen = Höhe, Licht-Gruppe, löschen.</div>
-        <div class="pe-buehne"><div class="pe-wrap"><img src="${url}" alt=""><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"></svg></div></div>
-        <div class="pe-sel"></div>
+        <div class="pe-mitte"><div class="pe-buehne"><div class="pe-wrap"><img src="${url}" alt=""><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"></svg></div></div>
+          <div class="pe-zoom"><button data-z="1.4" title="Vergrößern">🔍＋</button><button data-z="0.714" title="Verkleinern">🔍−</button><button data-a="hand" title="Wand verschieben">✋</button></div>
+          <div class="pe-sel"></div></div>
         <div class="pe-gr">${SYM_GRUPPEN.map((g) => `<button data-g="${esc(g)}">${esc(g)}</button>`).join("")}</div>
         <div class="pe-pal"></div>`;
       const svg = $("svg", d), selBox = $(".pe-sel", d); let gruppe = SYM_GRUPPEN[0];
+      // Wand so groß wie möglich + Zoom + Hand zum Verschieben
+      const buehne = $(".pe-buehne", d), pimg = $(".pe-wrap img", d); let zoom = 1, hand = false;
+      const passen = () => { const bw = buehne.clientWidth - 12, bh = buehne.clientHeight - 12; const basis = Math.max(120, Math.min(bw, bh * (W / H))); pimg.style.width = Math.round(basis * zoom) + "px"; buehne.classList.toggle("gross", zoom > 1.01); };
+      const beiGroesse = () => passen(); window.addEventListener("resize", beiGroesse); setTimeout(passen, 0);
+      $$("[data-z]", d).forEach((b) => (b.onclick = () => { zoom = Math.min(4, Math.max(1, zoom * +b.dataset.z)); if (zoom < 1.05) zoom = 1; passen(); }));
+      $('[data-a="hand"]', d).onclick = (ev) => { hand = !hand; svg.style.pointerEvents = hand ? "none" : ""; ev.currentTarget.classList.toggle("on", hand); toast(hand ? "✋ Wand verschieben – zum Einzeichnen nochmal ✋ tippen" : "✏️ Einzeichnen"); };
       const palette = () => {
         $(".pe-pal", d).innerHTML = `<button data-t="stift" title="Stift">✏️<small>Stift / Kringel</small></button>` + SYM.filter((x) => x[5] === gruppe).map(([k, l, n, bg, fg]) => `<button data-t="${k}"><i style="background:${bg};color:${fg}">${esc(l)}</i><small>${esc(n)}</small></button>`).join("");
         $$("[data-g]", d).forEach((b) => b.classList.toggle("on", b.dataset.g === gruppe));
@@ -717,7 +724,7 @@
       if ($('[data-a="mess"]', d)) $('[data-a="mess"]', d).onclick = () => { messen = !messen; sel = null; zeichne(); };
       if ($('[data-a="wmass"]', d)) $('[data-a="wmass"]', d).onclick = async () => { e.plan = plan; const r = await wandDialog(p, e.raumId, e); if (!r) return; zu("neu"); };
       $('[data-a="zonen"]', d).onclick = () => { if (!plan.b || !plan.hw) { toast("Erst „📏 Wand vermessen“: Breite + Höhe eintragen"); messen = true; zeichne(); return; } zonen = !zonen; zeichne(); };
-      const zu = (v) => { d.remove(); URL.revokeObjectURL(url); fertig(v); };
+      const zu = (v) => { window.removeEventListener("resize", beiGroesse); d.remove(); URL.revokeObjectURL(url); fertig(v); };
       $('[data-a="abbr"]', d).onclick = () => zu(false);
       $('[data-a="ok"]', d).onclick = async () => {
         plan.marks.forEach((m) => { const lg = lage(plan, m); m.links = lg.links; m.hBer = lg.hoehe; });
