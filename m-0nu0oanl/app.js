@@ -550,9 +550,9 @@
   // „Breite 4,20 Höhe 2,50 Tür 80 von links 90 breit, Fenster 2,10 von links 1,20 breit Brüstung 90 Höhe 1,30“
   function wandVerstehen(text) {
     const t = zahlenNormal(text); const X = "(\\d+(?:,\\d+)?)"; const out = { oeff: [] };
-    const teile = t.split(/(?=tür|fenster|wanne|dusche|nische|schrank)/);
+    const teile = t.split(/(?<![a-zäöüß])(?=(?:türe|tür|fenster|badewanne|wanne|dusche|nische|schrank)(?![a-zäöüß]))/);
     for (const seg of teile) {
-      const art = /^tür/.test(seg) ? "tuer" : /^fenster/.test(seg) ? "fenster" : /^(wanne|dusche)/.test(seg) ? "wanne" : /^(nische|schrank)/.test(seg) ? "nische" : null;
+      const art = /^tür/.test(seg) ? "tuer" : /^fenster/.test(seg) ? "fenster" : /^(badewanne|wanne|dusche)/.test(seg) ? "wanne" : /^(nische|schrank)/.test(seg) ? "nische" : null;
       const wert = (re) => { const m = seg.match(re); return m ? zahlCm(m[1]) : null; };
       if (!art) {
         const b = wert(new RegExp("(?:breite|breit|länge|lang)\\s*(?:ist|von|:)?\\s*" + X)) || wert(new RegExp(X + "\\s*(?:meter|m)?\\s*(?:breit|lang)")); if (b) out.b = b;
