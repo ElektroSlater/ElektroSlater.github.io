@@ -93,7 +93,7 @@
     [/au(ss|ß)en ?-?steckdose/, "sdaus"], [/usb/, "sdusb"],
     [/(dreifach|3[- ]?fach|dreier)[- ]?steckdose/, "sd3"], [/(doppel|zweifach|2[- ]?fach|zweier)[- ]?steckdose/, "sd2"],
     [/steckdose\w* (tauschen|austauschen|erneuern|wechseln)/, "sdtausch"], [/steckdose/, "sd1"],
-    [/herd|kochfeld/, "herd"], [/spülmaschine|geschirrspüler|waschmaschine|trockner/, "geraet"],
+    [/herd|kochfeld/, "herd"], [/spülmaschine|geschirrspüler|waschmaschine|trockner|dunstab(zug|zugshaube)?|abzugshaube|dunsthaube|backofen|mikrowelle/, "geraet"],
     [/fi[- ]?schalter|fehlerstrom|rcd/, "rcd"], [/fi[- ]?ls/, "fils"], [/brandschutzschalter|afdd/, "afdd"], [/überspannung/, "uesp"],
     [/unterverteil|neuer verteiler/, "uv"], [/zählerschrank/, "zs"], [/stromkreis/, "sk"], [/potentialausgleich/, "pa"],
     [/schalter\w* (tauschen|austauschen|wechseln)/, "schtausch"], [/wechselschalt/, "schw"], [/kreuzschalt/, "schk"], [/taster|stromstoß/, "taster"],
@@ -106,7 +106,9 @@
     [/roll(l)?(a|ä)den|jalousie|raffstore/, { frei: "Rollladen-/Jalousieantrieb anschließen" }], [/heizung|thermostat/, { frei: "Heizung / Thermostat anschließen" }],
     [/tv|fernseh|antennen|sat[- ]?dose/, { frei: "TV-/Antennendose" }], [/telefon(dose)?|tae/, { frei: "Telefondose (TAE)" }], [/kühlschrank|gefrier/, { frei: "Steckdose Kühlgerät" }],
   ];
-  const RAUMWORTE = [...new Set([...D.raeume, "Esszimmer", "Gästezimmer", "Gäste-WC", "Diele", "Treppenhaus", "Abstellraum", "Hauswirtschaftsraum", "HWR", "Balkon", "Terrasse", "Garten", "Speis", "Speisekammer", "Ankleide", "Waschküche", "Heizungsraum", "Hobbyraum", "Werkstatt", "Gang", "Eingang", "Küche"])];
+  // Reihenfolge = Auswahl-Liste beim „+ Raum“ (Wohnung von vorne nach hinten, dann Keller/Außen)
+  const RAUM_LISTE = ["Flur", "Diele", "Wohnzimmer", "Esszimmer", "Küche", "Speisekammer", "Bad", "Gäste-WC", "WC", "Schlafzimmer", "Kinderzimmer", "Arbeitszimmer", "Gästezimmer", "Ankleide", "Abstellraum", "Hauswirtschaftsraum", "Hobbyraum", "Keller", "Heizungsraum", "Waschküche", "Werkstatt", "Garage", "Dachboden", "Treppenhaus", "Balkon", "Terrasse", "Garten", "Außen", "Verteiler", "Büro", "Laden"];
+  const RAUMWORTE = [...new Set([...RAUM_LISTE, ...D.raeume, "HWR", "Speis", "Gang", "Eingang", "Partyraum", "Fitnessraum", "Spielzimmer", "Wintergarten", "Carport", "Technikraum", "Lager"])];
   function zahlenNormal(t) {
     t = t.toLowerCase().replace(/(\d)\s*komma\s*(\d)/g, "$1,$2").replace(/(\d)\.(\d)/g, "$1,$2");
     t = t.replace(new RegExp(B.slice(0, -1) + ")(" + Object.keys(ZAHLW).sort((a, b) => b.length - a.length).join("|") + ")" + E, "g"), (m, w) => m.slice(0, m.length - w.length) + ZAHLW[w]);
@@ -291,7 +293,7 @@
   // Raum wählen / neu anlegen
   async function raumWaehlen(p, titel = "Welcher Raum?") {
     const v = await dialog(`<p class="frage">${titel}</p>${p.raeume.length ? `<p class="muted">Schon angelegt:</p><div class="raum-wahl">${p.raeume.map((r) => `<button data-v="id:${r.id}" style="border-color:${r.farbe};border-width:2px">${esc(r.name)}</button>`).join("")}</div><p class="muted" style="margin-top:14px">Neuer Raum:</p>` : ""}
-      <div class="raum-wahl">${RAUMWORTE.slice(0, 18).map((r) => `<button data-v="neu:${esc(r)}">${esc(r)}</button>`).join("")}<button data-v="eigen" style="color:var(--volt)">✏️ Eigener Name</button></div><div class="btns"><button class="btn" data-v="">Abbrechen</button></div>`);
+      <div class="raum-wahl">${RAUM_LISTE.map((r) => `<button data-v="neu:${esc(r)}">${esc(r)}</button>`).join("")}<button data-v="eigen" style="color:var(--volt)">✏️ Eigener Name</button></div><div class="btns"><button class="btn" data-v="">Abbrechen</button></div>`);
     if (!v) return null;
     if (v.startsWith("id:")) return p.raeume.find((r) => r.id === v.slice(3));
     let name = v === "eigen" ? prompt("Name des Raums (z. B. Kinderzimmer 2):") : v.slice(4); if (!name) return null;
