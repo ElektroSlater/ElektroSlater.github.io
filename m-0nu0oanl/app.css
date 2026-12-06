@@ -60,12 +60,12 @@ input:focus, textarea:focus { outline: 2px solid var(--volt); border-color: tran
 .unten .btn { flex: 1; min-height: 58px; font-size: 18px; }
 @media (min-width: 760px) { .zwei { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; align-items: start; } .zwei > div > .card:first-child { margin-top: 0; } }
 /* Dialog */
-.dlg-bg { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.65); display: flex; align-items: flex-end; justify-content: center; }
+.dlg-bg { position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,.65); display: flex; align-items: flex-end; justify-content: center; }
 .dlg { width: 100%; max-width: 560px; max-height: 92vh; overflow-y: auto; background: var(--bg2); border-radius: 20px 20px 0 0; padding: 20px 18px calc(18px + env(safe-area-inset-bottom)); border: 1px solid var(--line); }
 @media (min-width: 760px) { .dlg-bg { align-items: center; } .dlg { border-radius: 20px; } }
 .dlg .btns { display: grid; gap: 10px; margin-top: 14px; } .dlg .frage { font-size: 19px; font-weight: 700; margin: 0 0 6px; }
 .raum-wahl { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; } .raum-wahl button { min-height: 52px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg3); font-weight: 700; cursor: pointer; }
-.toast { position: fixed; left: 50%; bottom: calc(90px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(20px); opacity: 0; z-index: 60; background: var(--ok); color: #04210f; padding: 12px 18px; border-radius: 12px; font-weight: 700; transition: .25s; max-width: 92vw; text-align: center; }
+.toast { position: fixed; left: 50%; bottom: calc(90px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(20px); opacity: 0; z-index: 80; background: var(--ok); color: #04210f; padding: 12px 18px; border-radius: 12px; font-weight: 700; transition: .25s; max-width: 92vw; text-align: center; }
 .toast.on { opacity: 1; transform: translateX(-50%); }
 .bigimg { width: 100%; border-radius: 12px; }
 /* Prüfen */
@@ -99,7 +99,7 @@ input:focus, textarea:focus { outline: 2px solid var(--volt); border-color: tran
 
 /* PIN-Sperre */
 body.gesperrt > *:not(.sperre):not(.dlg-bg) { visibility: hidden; }
-.sperre { position: fixed; inset: 0; z-index: 45; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.sperre { position: fixed; inset: 0; z-index: 65; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: 20px; }
 .sp-box { width: 100%; max-width: 340px; text-align: center; } .sp-box img { height: 30px; margin-bottom: 18px; } .sp-box h2 { font-size: 22px; } .sp-box p { min-height: 44px; font-size: 15px; }
 .sp-fehler { color: var(--bad); font-weight: 700; }
 .pin-punkte { display: flex; gap: 18px; justify-content: center; margin: 10px 0 24px; } .pin-punkte i { width: 16px; height: 16px; border-radius: 16px; border: 2px solid var(--volt); } .pin-punkte i.on { background: var(--volt); }
