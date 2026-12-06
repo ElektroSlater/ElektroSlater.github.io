@@ -275,7 +275,7 @@
         <div class="card"><h3>📝 Allgemeine Notiz</h3><textarea class="pnotiz" rows="2" style="width:100%" placeholder="Zählerschrank, Netzform, Wünsche, Termin …">${esc(p.notiz)}</textarea></div>
         <div class="card"><button class="btn sm danger" data-a="del">Aufmaß löschen</button></div>`;
       $$(".unten").forEach((x) => x.remove());
-      document.body.insertAdjacentHTML("beforeend", `<div class="unten">${raum ? `<button class="btn" data-a="wandneu">📐 Wand</button><label class="btn"><span>📷 Foto</span><input type="file" accept="image/*" capture="environment" hidden data-a="foto"></label>` : ""}<a class="btn ${sch.jetzt === 3 ? "volt puls" : ""}" href="#pruefen/${p.id}">✅ Rundgang prüfen</a></div>`);
+      document.body.insertAdjacentHTML("beforeend", `<div class="unten">${raum ? `<button class="btn" data-a="wandneu">📐 Wand</button><label class="btn"><span>📷 Foto</span><input type="file" accept="image/*" capture="environment" hidden data-a="foto"></label><label class="btn"><span>🖼 Aus Fotos</span><input type="file" accept="image/*" multiple hidden data-a="galerie"></label>` : ""}<a class="btn ${sch.jetzt === 3 ? "volt puls" : ""}" href="#pruefen/${p.id}">✅ Rundgang prüfen</a></div>`);
       // Ereignisse
       $$("[data-r]", el).forEach((b) => (b.onclick = () => { aktRaum = b.dataset.r; speichern(); zeichne(); const r = p.raeume.find((x) => x.id === aktRaum); sag(r.name); }));
       $$('[data-a="raum"]', el).forEach((b) => (b.onclick = async () => { const r = await raumWaehlen(p); if (r) { aktRaum = r.id; await speichern(); zeichne(); sag(`Jetzt ${r.name}`); } }));
@@ -283,7 +283,9 @@
       $('[data-a="kunde"]', el).onclick = async () => { if (await kundeBearbeiten(p)) { await DB.put(p); zeichne(); } };
       $(".pnotiz", el).onchange = (e) => { p.notiz = e.target.value; DB.put(p); };
       $('[data-a="del"]', el).onclick = async () => { if ((await frage("Aufmaß wirklich löschen?", p.gesendet ? "Es ist schon im Büro angekommen." : "⚠️ Es wurde noch NICHT ans Büro gesendet!", [["ja", "Löschen", "danger"], ["", "Abbrechen"]])) === "ja") { for (const e of p.eintraege) if (e.fotoId) await DB.fotoDel(e.fotoId); await DB.del(p.id); location.hash = "home"; } };
-      const fi = $('.unten [data-a="foto"]'); if (fi) fi.onchange = async (e) => {
+      const ga = $('.unten [data-a="galerie"]'); const fi = $('.unten [data-a="foto"]');
+      if (fi && ga) ga.onchange = (e) => fi.onchange(e);
+      if (fi) fi.onchange = async (e) => {
         const dateien = [...e.target.files]; e.target.value = ""; if (!dateien.length) return;
         for (const file of dateien) { const blob = await verkleinern(file); const fid = uid(); await DB.fotoPut({ id: fid, projektId: p.id, blob }); p.eintraege.push({ id: uid(), zeit: Date.now(), raumId: aktRaum, text: "📷 Foto", fotoId: fid, d: {} }); }
         await speichern(); const r = p.raeume.find((x) => x.id === aktRaum); toast(`📷 ${dateien.length > 1 ? dateien.length + " Fotos" : "Foto"} → ${r.name}`); sag(`${dateien.length > 1 ? dateien.length + " Fotos" : "Foto"} ${r.name}`); zeichne();
