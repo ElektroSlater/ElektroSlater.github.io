@@ -165,6 +165,7 @@
     }
     return stuecke.filter((s, i) => i === 0 ? s.kunde || nichtLeer(s.d) : true);
   }
+  const APPLE_MOBIL = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const nichtLeer = (d) => Object.keys(d.mass).length || Object.keys(d.items).length || d.frei.length || d.notiz.length;
 
   // ---------- Router ----------
@@ -251,8 +252,8 @@
         <div class="zwei"><div>
           <div class="card sprech"><h3>🎤 Sprechen</h3>
             <textarea class="diktat" placeholder="Hier tippen → 🎤 auf der Tastatur → sprechen&#10;z. B. „Länge 4,20, Breite 3,80, Höhe 2,50, 5 Steckdosen, 2 Lichtauslässe“"></textarea>
-            <p class="hinweis">Alles landet in <b style="color:${raum.farbe}">${esc(raum.name)}</b>. Neuer Raum? Einfach mit dem Raumnamen anfangen: „Kinderzimmer, 3 Steckdosen“.</p>
-            <div class="row">${window.webkitSpeechRecognition || window.SpeechRecognition ? `<button class="btn mic" data-a="mic">🎤</button>` : ""}<button class="btn volt grow" data-a="ok">✔ Übernehmen</button></div></div>
+            <p class="hinweis">🎤 = das Mikrofon <b>unten auf der Tastatur</b>. Zum Stoppen nochmal drauftippen (oder auf „Übernehmen“).<br>Alles landet in <b style="color:${raum.farbe}">${esc(raum.name)}</b>. Neuer Raum? Einfach mit dem Raumnamen anfangen: „Kinderzimmer, 3 Steckdosen“.</p>
+            <div class="row">${!APPLE_MOBIL && (window.webkitSpeechRecognition || window.SpeechRecognition) ? `<button class="btn mic" data-a="mic">🎤</button>` : ""}<button class="btn volt grow" data-a="ok">✔ Übernehmen</button></div></div>
           <div class="card"><h3>➕ Antippen statt sprechen</h3><div class="zaehler">${["sd1", "sd2", "sd3", "sch1", "schw", "auslass", "spot", "lan", "rauch", "herd"].map((k) => `<div class="zaehl ${rs.items[k] ? "an" : ""}"><span>${esc(KAT[k].n)}</span><span class="z"><button data-z="${k}" data-d="-1">−</button><b>${rs.items[k] || 0}</b><button data-z="${k}" data-d="1">+</button></span></div>`).join("")}</div></div>
         </div><div>
           <div class="card"><h3>📋 ${esc(raum.name)} – erfasst</h3>${rs.n ? `<div class="erfasst">${rs.mass.l ? `<div><span>Länge</span><b>${zahl(rs.mass.l)} m</b></div>` : ""}${rs.mass.b ? `<div><span>Breite</span><b>${zahl(rs.mass.b)} m</b></div>` : ""}${rs.mass.h ? `<div><span>Höhe</span><b>${zahl(rs.mass.h)} m</b></div>` : ""}
@@ -263,6 +264,7 @@
         </div></div>` : `<div class="card leer-raum"><p style="font-size:40px;margin:0">🚪</p><h2>Geh in den ersten Raum</h2><p class="muted">und tippe auf „+ Raum“. Alles, was du dann sagst oder fotografierst, gehört zu diesem Raum.</p><button class="btn volt big puls" data-a="raum">+ Ersten Raum wählen</button></div>`}
         <div class="card"><h3>📝 Allgemeine Notiz</h3><textarea class="pnotiz" rows="2" style="width:100%" placeholder="Zählerschrank, Netzform, Wünsche, Termin …">${esc(p.notiz)}</textarea></div>
         <div class="card"><button class="btn sm danger" data-a="del">Aufmaß löschen</button></div>`;
+      $$(".unten").forEach((x) => x.remove());
       document.body.insertAdjacentHTML("beforeend", `<div class="unten">${raum ? `<label class="btn"><span>📷 Foto</span><input type="file" accept="image/*" capture="environment" hidden data-a="foto"></label>` : ""}<a class="btn ${sch.jetzt === 3 ? "volt puls" : ""}" href="#pruefen/${p.id}">✅ Rundgang prüfen</a></div>`);
       // Ereignisse
       $$("[data-r]", el).forEach((b) => (b.onclick = () => { aktRaum = b.dataset.r; speichern(); zeichne(); const r = p.raeume.find((x) => x.id === aktRaum); sag(r.name); }));
@@ -271,13 +273,14 @@
       $('[data-a="kunde"]', el).onclick = async () => { if (await kundeBearbeiten(p)) { await DB.put(p); zeichne(); } };
       $(".pnotiz", el).onchange = (e) => { p.notiz = e.target.value; DB.put(p); };
       $('[data-a="del"]', el).onclick = async () => { if ((await frage("Aufmaß wirklich löschen?", p.gesendet ? "Es ist schon im Büro angekommen." : "⚠️ Es wurde noch NICHT ans Büro gesendet!", [["ja", "Löschen", "danger"], ["", "Abbrechen"]])) === "ja") { for (const e of p.eintraege) if (e.fotoId) await DB.fotoDel(e.fotoId); await DB.del(p.id); location.hash = "home"; } };
-      const fi = $('[data-a="foto"]'); if (fi) fi.onchange = async (e) => {
-        for (const file of e.target.files) { const blob = await verkleinern(file); const fid = uid(); await DB.fotoPut({ id: fid, projektId: p.id, blob }); p.eintraege.push({ id: uid(), zeit: Date.now(), raumId: aktRaum, text: "📷 Foto", fotoId: fid, d: {} }); }
-        await speichern(); const r = p.raeume.find((x) => x.id === aktRaum); toast(`📷 Foto → ${r.name}`); sag(`Foto ${r.name}`); zeichne();
+      const fi = $('.unten [data-a="foto"]'); if (fi) fi.onchange = async (e) => {
+        const dateien = [...e.target.files]; e.target.value = ""; if (!dateien.length) return;
+        for (const file of dateien) { const blob = await verkleinern(file); const fid = uid(); await DB.fotoPut({ id: fid, projektId: p.id, blob }); p.eintraege.push({ id: uid(), zeit: Date.now(), raumId: aktRaum, text: "📷 Foto", fotoId: fid, d: {} }); }
+        await speichern(); const r = p.raeume.find((x) => x.id === aktRaum); toast(`📷 ${dateien.length > 1 ? dateien.length + " Fotos" : "Foto"} → ${r.name}`); sag(`${dateien.length > 1 ? dateien.length + " Fotos" : "Foto"} ${r.name}`); zeichne();
       };
       if (!raum) return;
       const ta = $(".diktat", el);
-      $('[data-a="ok"]', el).onclick = async () => { const t = ta.value.trim(); if (!t) { ta.focus(); return toast("Erst ins Feld tippen und sprechen 🎤"); } if (await verarbeiten(p, t)) { ta.value = ""; await speichern(); zeichne(); } };
+      $('[data-a="ok"]', el).onclick = async () => { const mb2 = $('[data-a="mic"]', el); if (mb2 && mb2._sr) { try { mb2._sr.abort(); } catch (e) { /* egal */ } mb2._sr = null; mb2.classList.remove("an"); } ta.blur(); const t = ta.value.trim(); if (!t) { ta.focus(); return toast("Erst ins Feld tippen und sprechen 🎤"); } if (await verarbeiten(p, t)) { ta.value = ""; await speichern(); zeichne(); } };
       ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $('[data-a="ok"]', el).click(); } });
       const mb = $('[data-a="mic"]', el); if (mb) mb.onclick = () => hoeren(mb, ta, () => $('[data-a="ok"]', el).click());
       $$("[data-z]", el).forEach((b) => (b.onclick = async () => {
@@ -344,7 +347,8 @@
   // Spracheingabe per Knopf (falls das Gerät es kann) – sonst Diktat über die Tastatur
   function hoeren(btn, ta, fertig) {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return;
-    if (btn._sr) { btn._sr.stop(); return; }
+    if (btn._sr) { try { btn._sr.abort(); } catch (e) { /* egal */ } btn._sr = null; btn.classList.remove("an"); return; }
+    setTimeout(() => { if (btn._sr === sr) { try { sr.abort(); } catch (e) { /* egal */ } btn._sr = null; btn.classList.remove("an"); } }, 20000);
     const sr = new SR(); sr.lang = "de-DE"; sr.interimResults = true; sr.continuous = false; btn._sr = sr;
     const vorher = ta.value ? ta.value + " " : ""; btn.classList.add("an");
     sr.onresult = (e) => { ta.value = vorher + [...e.results].map((r) => r[0].transcript).join(" "); };
