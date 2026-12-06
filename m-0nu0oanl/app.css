@@ -105,3 +105,39 @@ body.gesperrt > *:not(.sperre):not(.dlg-bg) { visibility: hidden; }
 .pin-punkte { display: flex; gap: 18px; justify-content: center; margin: 10px 0 24px; } .pin-punkte i { width: 16px; height: 16px; border-radius: 16px; border: 2px solid var(--volt); } .pin-punkte i.on { background: var(--volt); }
 .pin-tasten { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; } .pin-tasten button { height: 70px; border-radius: 50%; aspect-ratio: 1; margin: 0 auto; border: 1px solid var(--line); background: var(--bg2); font-size: 28px; font-weight: 600; cursor: pointer; } .pin-tasten button:active { background: var(--volt); color: var(--ink); }
 .sp-link { margin-top: 22px; background: none; border: 0; color: var(--muted); text-decoration: underline; font-size: 15px; cursor: pointer; }
+
+/* Fotos mit Einzeichnen-Hinweis */
+.foto-k { position: relative; cursor: pointer; } .foto-k img { display: block; }
+.foto-k span { position: absolute; left: 4px; bottom: 4px; background: rgba(0,0,0,.7); color: var(--volt); font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 6px; }
+.foto-k span.neu { color: #fff; }
+/* Einzeichnen-Editor */
+.pe { position: fixed; inset: 0; z-index: 55; background: #000; display: flex; flex-direction: column; }
+.pe-top { display: flex; align-items: center; gap: 8px; padding: max(8px, env(safe-area-inset-top)) 10px 8px; background: var(--bg2); }
+.pe-top .btn.volt { margin-left: auto; }
+.pe-wand { display: flex; align-items: center; gap: 4px; font-size: 14px; color: var(--muted); } .pe-wand button { width: 38px; height: 38px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg3); font-weight: 800; cursor: pointer; } .pe-wand button.on { background: var(--volt); color: var(--ink); }
+.pe-hilfe { font-size: 13px; color: var(--muted); padding: 4px 12px; background: var(--bg2); }
+.pe-buehne { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 6px; }
+.pe-wrap { position: relative; display: inline-block; max-width: 100%; max-height: 100%; }
+.pe-wrap img { display: block; max-width: 100%; max-height: calc(100vh - 290px); width: auto; height: auto; }
+.pe-wrap svg { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.pe-sel { min-height: 0; padding: 0 10px; background: var(--bg2); font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pe-sel:not(:empty) { padding: 8px 10px; } .pe-sel button { padding: 6px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg3); font-size: 13px; cursor: pointer; } .pe-sel button.on { background: var(--volt); color: var(--ink); } .pe-sel .rot { color: var(--bad); margin-left: auto; }
+.pe-gr { display: flex; gap: 6px; overflow-x: auto; padding: 8px 10px 0; background: var(--bg2); border-top: 1px solid var(--line); } .pe-gr button { flex: none; padding: 7px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--bg3); font-size: 14px; font-weight: 700; cursor: pointer; } .pe-gr button.on { background: var(--volt); color: var(--ink); }
+.pe-pal { display: flex; gap: 6px; overflow-x: auto; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: var(--bg2); }
+.pe-pal button { flex: none; width: 74px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px; border-radius: 10px; border: 2px solid transparent; background: var(--bg3); cursor: pointer; font-size: 20px; }
+.pe-pal button.on { border-color: var(--volt); } .pe-pal i { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-style: normal; font-weight: 800; font-size: 13px; border: 2px solid #111; }
+.pe-pal small { font-size: 10px; line-height: 1.15; text-align: center; color: var(--muted); }
+
+.pe-in { width: 76px; padding: 6px 8px; font-size: 15px; border-radius: 8px; } .pe-lage { color: #00e5ff; font-weight: 700; }
+
+.pe-gruppe { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+.pe-gruppe button[data-gr] { width: 34px; height: 34px; border-width: 2px; font-weight: 900; } .pe-gruppe button[data-gr].on { background: #fff; color: #111; }
+.pr-licht { margin: 6px 0; display: grid; gap: 6px; font-size: 15px; } .ak { width: 100%; height: auto; display: block; border-radius: 12px; } .ak-tabs { margin-bottom: 8px; } .ak-karte { padding: 8px; }
+
+.pe-zone { flex-basis: 100%; display: flex; flex-direction: column; gap: 3px; font-size: 13.5px; font-weight: 700; } .z-ok { color: var(--ok); } .z-no { color: #ff9f1a; }
+
+.wd-oe { display: grid; grid-template-columns: 90px repeat(4, 1fr) 40px; gap: 6px; align-items: end; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); } .wd-oe b { align-self: center; } .wd-oe input { padding: 8px; }
+@media (max-width: 500px) { .wd-oe { grid-template-columns: 1fr 1fr 1fr; } }
+.unten .btn { padding-left: 8px; padding-right: 8px; }
+
+.foto-x { position: absolute; top: 4px; right: 4px; z-index: 2; width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(0,0,0,.72); color: #fff; font-size: 15px; font-weight: 800; cursor: pointer; }
