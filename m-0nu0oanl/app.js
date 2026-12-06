@@ -72,7 +72,7 @@
       (d.frei || []).forEach((f) => { const x = r.frei.find((y) => y.text === f.text); if (x) x.menge += f.menge; else r.frei.push({ ...f }); });
       (d.notiz || []).forEach((t) => r.notiz.push(t));
       if (e.fotoId) r.fotos.push(e.planFotoId || e.fotoId);
-      if (e.plan) for (const m of e.plan.marks || []) r.plan[m.t] = (r.plan[m.t] || 0) + 1;
+      if (e.plan) for (const m of e.plan.marks || []) if (!istOe(m.t)) r.plan[m.t] = (r.plan[m.t] || 0) + 1;
     }
     return r;
   }
@@ -398,6 +398,8 @@
   // ---------- Einzeichnen: Symbole aufs Wandfoto schieben, Höhe, Stift, Wand 1–4 ----------
   // [Schlüssel, Kürzel, Name, Farbe, Schrift, Gruppe, Standardhöhe cm]
   const SYM = [
+    ["oe_tuer", "🚪", "Tür 90", "#ffffff", "#111", "🚪 Türen & Fenster", ""], ["oe_tuer100", "🚪", "Tür 100", "#ffffff", "#111", "🚪 Türen & Fenster", ""], ["oe_tuer2", "🚪🚪", "Doppeltür 180", "#ffffff", "#111", "🚪 Türen & Fenster", ""],
+    ["oe_balkon", "⇥", "Balkon-/Terrassentür", "#cfe8ff", "#111", "🚪 Türen & Fenster", ""], ["oe_fenster", "▭", "Fenster", "#cfe8ff", "#111", "🚪 Türen & Fenster", ""], ["oe_fenster2", "▭▭", "Fenster breit", "#cfe8ff", "#111", "🚪 Türen & Fenster", ""],
     ["sd1", "SD", "Steckdose", "#ffd23c", "#111", "Steckdosen", "30"], ["sd2", "2×", "Doppel-Steckdose", "#ffd23c", "#111", "Steckdosen", "30"], ["sd3", "3×", "3-fach-Steckdose", "#ffd23c", "#111", "Steckdosen", "30"],
     ["sdusb", "USB", "Steckdose + USB", "#ffd23c", "#111", "Steckdosen", "30"], ["sdklapp", "KD", "Steckd. Klappdeckel", "#ffd23c", "#111", "Steckdosen", "30"], ["sdaus", "IP", "Außensteckdose", "#ffb020", "#111", "Steckdosen", "30"],
     ["sdcee", "CEE", "CEE / Kraftsteckdose", "#ff6b4a", "#fff", "Steckdosen", "30"], ["sdarb", "AP", "Arbeitsplatte (Küche)", "#ffd23c", "#111", "Steckdosen", "115"],
@@ -417,17 +419,54 @@
   ];
   const SYM_GRUPPEN = [...new Set(SYM.map((x) => x[5]))];
   const SYMK = Object.fromEntries(SYM.map((x) => [x[0], x]));
+  const istOe = (t) => String(t).startsWith("oe_");
+  const OE_DEF = { oe_tuer: { b: 90, hh: 201, br: 0 }, oe_tuer100: { b: 100, hh: 201, br: 0 }, oe_tuer2: { b: 180, hh: 201, br: 0 }, oe_balkon: { b: 100, hh: 220, br: 0 }, oe_fenster: { b: 120, hh: 130, br: 90 }, oe_fenster2: { b: 200, hh: 130, br: 90 } };
+  const istFenster = (t) => t === "oe_fenster" || t === "oe_fenster2";
   const HOEHEN = [["", "–"], ["30", "30 cm"], ["105", "105 (Schalter)"], ["115", "115 (Küche)"], ["120", "120"], ["130", "130"], ["150", "150"], ["160", "160"], ["200", "200"], ["210", "210"], ["220", "220"]];
-  const planText = (e) => { const z = {}; (e.plan.marks || []).forEach((m) => (z[m.t] = (z[m.t] || 0) + 1)); return (e.wand ? `Wand ${e.wand}${e.plan.b ? ` (${mDE(e.plan.b)} × ${mDE(e.plan.hw || "?")} m)` : ""}: ` : "") + Object.entries(z).map(([t, n]) => `${n}× ${SYMK[t] ? SYMK[t][2] : t}`).join(", "); };
+  const planText = (e) => { const z = {}; (e.plan.marks || []).filter((m) => !istOe(m.t)).forEach((m) => (z[m.t] = (z[m.t] || 0) + 1)); return (e.wand ? `Wand ${e.wand}${e.plan.b ? ` (${mDE(e.plan.b)} × ${mDE(e.plan.hw || "?")} m)` : ""}: ` : "") + Object.entries(z).map(([t, n]) => `${n}× ${SYMK[t] ? SYMK[t][2] : t}`).join(", "); };
   const planDetail = (e) => (e.plan.marks || []).map((m) => `${SYMK[m.t] ? SYMK[m.t][2] : m.t}${m.links != null ? ` ${m.links} cm v. links` : ""}${m.h ? `, ${m.h} cm hoch` : ""}`).join("; ");
   function symSvg(m, W, H, sel) {
     const s = SYMK[m.t] || ["", "?", "", "#ccc", "#111"]; const x = m.x * W, y = m.y * H, r = W * 0.028;
     return `<g data-m="${m.id}" transform="translate(${x},${y})"><circle r="${r * 1.9}" fill="transparent"/>${sel ? `<circle r="${r * 1.45}" fill="none" stroke="#fff" stroke-width="${r * 0.18}" stroke-dasharray="${r * 0.4}"/>` : ""}<circle r="${r}" fill="${s[3]}" stroke="#111" stroke-width="${r * 0.14}"/><text y="${r * 0.36}" text-anchor="middle" font-size="${r * (s[1].length > 2 ? 0.7 : 0.95)}" font-weight="800" fill="${s[4]}" font-family="Inter, Arial, sans-serif">${esc(s[1])}</text>${m.g ? `<circle cx="${r * 0.95}" cy="${-r * 0.95}" r="${r * 0.55}" fill="${GRUPPE_FARBE[m.g]}" stroke="#111" stroke-width="${r * 0.1}"/><text x="${r * 0.95}" y="${-r * 0.72}" text-anchor="middle" font-size="${r * 0.65}" font-weight="900" fill="#111" font-family="Inter, Arial, sans-serif">${m.g}</text>` : ""}${m.h ? `<rect x="${-r * 1.3}" y="${r * 1.15}" width="${r * 2.6}" height="${r * 0.95}" rx="${r * 0.2}" fill="#111"/><text y="${r * 1.85}" text-anchor="middle" font-size="${r * 0.7}" font-weight="700" fill="#fff" font-family="Inter, Arial, sans-serif">${m.h} cm</text>` : ""}</g>`;
   }
+  // Öffnung (Tür/Fenster) als Rechteck in Bild-Anteilen; m.x = Mitte, Unterkante = Brüstung
+  function oeRect(plan, m) {
+    if (!plan.b || !plan.hw) return null; const k = plan.kal || KAL0;
+    const w = (m.b / (plan.b * 100)) * (k.r - k.l), h = (m.hh / (plan.hw * 100)) * (k.u - k.o), unten = yAusCm(plan, m.br || 0);
+    return { x: m.x - w / 2, y: unten - h, w, h };
+  }
+  const oeLinks = (plan, m) => { const lg = lage(plan, m); return lg.links == null ? null : Math.round(lg.links - m.b / 2); };
+  function oeSvg(plan, m, W, H, sel) {
+    const r = oeRect(plan, m); if (!r) return ""; const fen = istFenster(m.t) || m.t === "oe_balkon";
+    const x = r.x * W, y = r.y * H, w = r.w * W, h = r.h * H;
+    return `<g data-m="${m.id}"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fen ? "#cfe8ff" : "#ffffff"}" stroke="${sel ? "#ffd23c" : "#8a9096"}" stroke-width="${W * (sel ? 0.006 : 0.004)}"/>${fen ? `<line x1="${x + w / 2}" y1="${y}" x2="${x + w / 2}" y2="${y + h}" stroke="#fff" stroke-width="${W * 0.004}"/>` : `<circle cx="${x + w - W * 0.012}" cy="${yAusCm(plan, 105) * H}" r="${W * 0.004}" fill="#8a9096"/>`}<text x="${x + w / 2}" y="${y + W * 0.03}" font-size="${W * 0.02}" font-weight="800" text-anchor="middle" fill="#333" font-family="Inter, Arial, sans-serif">${esc(SYMK[m.t][2].replace(/ \d+$/, ""))} ${m.b}${fen && !String(m.t).includes("balkon") ? ` · Br. ${m.br}` : ""}</text></g>`;
+  }
+  function linealSvg(plan, W, H) {
+    if (!plan.b) return ""; const k = plan.kal || KAL0, B = plan.b * 100; let t = "";
+    const yb = Math.min(H - 2, k.u * H + W * 0.01);
+    for (let cm = 0; cm <= B + 0.1; cm += 10) { const x = xAusCm(plan, cm) * W, lang = cm % 50 === 0; t += `<line x1="${x}" y1="${yb}" x2="${x}" y2="${yb - W * (lang ? 0.022 : 0.011)}" stroke="#ffd23c" stroke-width="${W * (lang ? 0.0025 : 0.0015)}"/>`; if (cm % 50 === 0) t += `<text x="${x}" y="${yb - W * 0.026}" font-size="${W * 0.016}" font-weight="800" text-anchor="middle" fill="#ffd23c" stroke="#000" stroke-width="${W * 0.003}" paint-order="stroke" font-family="Inter, Arial, sans-serif">${cm}</text>`; }
+    if (plan.hw) { const Hh = plan.hw * 100, xl = Math.max(2, k.l * W + W * 0.004); for (let cm = 0; cm <= Hh + 0.1; cm += 10) { const y = yAusCm(plan, cm) * H, lang = cm % 50 === 0; t += `<line x1="${xl}" y1="${y}" x2="${xl + W * (lang ? 0.02 : 0.01)}" y2="${y}" stroke="#ffd23c" stroke-width="${W * (lang ? 0.0025 : 0.0015)}"/>`; if (lang && cm) t += `<text x="${xl + W * 0.024}" y="${y + W * 0.006}" font-size="${W * 0.015}" font-weight="800" fill="#ffd23c" stroke="#000" stroke-width="${W * 0.003}" paint-order="stroke" font-family="Inter, Arial, sans-serif">${cm}</text>`; } }
+    return `<g pointer-events="none">${t}</g>`;
+  }
+  function liveMass(plan, m, W, H) {
+    const lg = lage(plan, m); if (lg.links == null) return "";
+    let txt, x, y;
+    if (istOe(m.t)) { const r = oeRect(plan, m); txt = `↔ ${oeLinks(plan, m)} cm bis ${istFenster(m.t) ? "Fenster" : "Tür"}${istFenster(m.t) ? ` · Brüstung ${m.br}` : ""}`; x = r.x * W + (r.w * W) / 2; y = r.y * H - W * 0.02; }
+    else { txt = `↔ ${lg.links} cm${lg.hoehe != null ? ` · ↕ ${lg.hoehe} cm` : ""}`; x = m.x * W; y = m.y * H - W * 0.075; }
+    const fs = W * 0.026, bw = txt.length * fs * 0.55 + fs;
+    // Pfeil von der linken Wandkante bis zum Objekt
+    const k = plan.kal || KAL0, xl = k.l * W, xo = istOe(m.t) ? oeRect(plan, m).x * W : m.x * W, ya = Math.max(fs * 2, y + fs * 0.9);
+    return `<g pointer-events="none"><line x1="${xl}" y1="${ya}" x2="${xo}" y2="${ya}" stroke="#ffd23c" stroke-width="${W * 0.003}" stroke-dasharray="${W * 0.008}"/><rect x="${x - bw / 2}" y="${y - fs * 1.1}" width="${bw}" height="${fs * 1.5}" rx="${fs * 0.3}" fill="#ffd23c"/><text x="${x}" y="${y}" font-size="${fs}" font-weight="900" text-anchor="middle" fill="#111" font-family="Inter, Arial, sans-serif">${txt}</text></g>`;
+  }
   function zeichneAufCanvas(ctx, plan, W, H) {
     ctx.lineCap = "round"; ctx.lineJoin = "round";
     for (const st of plan.striche || []) { ctx.strokeStyle = "#ff2d2d"; ctx.lineWidth = W * 0.006; ctx.beginPath(); st.forEach(([x, y], i) => (i ? ctx.lineTo(x * W, y * H) : ctx.moveTo(x * W, y * H))); ctx.stroke(); }
-    for (const m of plan.marks || []) {
+    for (const m of (plan.marks || []).filter((q) => istOe(q.t))) {
+      const rr = oeRect(plan, m); if (!rr) continue; const fen = istFenster(m.t) || m.t === "oe_balkon";
+      ctx.fillStyle = fen ? "#cfe8ff" : "#ffffff"; ctx.fillRect(rr.x * W, rr.y * H, rr.w * W, rr.h * H); ctx.lineWidth = W * 0.004; ctx.strokeStyle = "#8a9096"; ctx.strokeRect(rr.x * W, rr.y * H, rr.w * W, rr.h * H);
+      ctx.fillStyle = "#333"; ctx.font = `800 ${W * 0.02}px Inter, Arial, sans-serif`; ctx.textAlign = "center"; ctx.fillText(`${SYMK[m.t][2].replace(/ \d+$/, "")} ${m.b} · ${oeLinks(plan, m)} cm v. l.`, rr.x * W + (rr.w * W) / 2, rr.y * H + W * 0.03);
+    }
+    for (const m of (plan.marks || []).filter((q) => !istOe(q.t))) {
       const s = SYMK[m.t] || ["", "?", "", "#ccc", "#111"]; const x = m.x * W, y = m.y * H, r = W * 0.028;
       ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = s[3]; ctx.fill(); ctx.lineWidth = r * 0.14; ctx.strokeStyle = "#111"; ctx.stroke();
       ctx.fillStyle = s[4]; ctx.font = `800 ${r * (s[1].length > 2 ? 0.7 : 0.95)}px Inter, Arial, sans-serif`; ctx.textAlign = "center"; ctx.fillText(s[1], x, y + r * 0.36);
@@ -504,16 +543,17 @@
   }
   const mDE = (v) => (v ? String(v).replace(".", ",") : "");
   // ---------- Installationszonen (DIN 18015-3) + Bad-Schutzbereiche (DIN VDE 0100-701) ----------
+  const oeffnungenCm = (plan) => [...(plan.oeffW || []), ...(plan.marks || []).filter((m) => istOe(m.t)).map((m) => ({ x: oeLinks(plan, m), b: m.b })).filter((o) => o.x != null)];
   const istBad = (name) => /bad|dusch|wc/i.test(name || "");
   // cm ↔ Bildkoordinate über Hilfslinien
   const xAusCm = (plan, cm) => { const k = plan.kal || KAL0; return k.l + (cm / (plan.b * 100)) * (k.r - k.l); };
   const yAusCm = (plan, cm) => { const k = plan.kal || KAL0; return k.u - (cm / (plan.hw * 100)) * (k.u - k.o); };
   function zonenPruefung(plan, m, bad) {
-    const out = []; if (!plan.b || !plan.hw) return out;
+    const out = []; if (!plan.b || !plan.hw || istOe(m.t)) return out;
     const lg = lage(plan, m); if (lg.links == null || lg.hoehe == null) return out;
     const B = plan.b * 100, Hh = plan.hw * 100, h = lg.hoehe, x = lg.links;
     const waag = (h >= 15 && h <= 45) || (h >= Hh - 45 && h <= Hh - 15) || (h >= 90 && h <= 120);
-    const senk = (x >= 10 && x <= 30) || (x >= B - 30 && x <= B - 10);
+    const senk = (x >= 10 && x <= 30) || (x >= B - 30 && x <= B - 10) || oeffnungenCm(plan).some((o) => (x >= o.x - 30 && x <= o.x - 10) || (x >= o.x + o.b + 10 && x <= o.x + o.b + 30));
     const geraet = !["auslass", "spot", "praes", "rauch", "kamera", "alarm", "lsp", "wlan", "ledleiste"].includes(m.t);
     if (geraet) out.push(waag || senk ? { ok: true, t: `✅ in Installationszone${waag ? " (waagerecht)" : ""}${senk ? " (senkrecht)" : ""}` } : { ok: false, t: "⚠️ außerhalb der Installationszonen – Leitung nur senkrecht/waagerecht aus einer Zone führen (DIN 18015-3)" });
     if (bad && plan.wanne) {
@@ -534,6 +574,7 @@
     const band = (y1cm, y2cm) => { const a = yAusCm(plan, y2cm) * H, b = yAusCm(plan, y1cm) * H; return `<rect x="${k.l * W}" y="${a}" width="${(k.r - k.l) * W}" height="${b - a}" fill="rgba(62,207,122,.18)" stroke="rgba(62,207,122,.6)" stroke-width="${W * 0.0015}"/>`; };
     const spalte = (x1cm, x2cm) => { const a = xAusCm(plan, x1cm) * W, b = xAusCm(plan, x2cm) * W; return `<rect x="${a}" y="${k.o * H}" width="${b - a}" height="${(k.u - k.o) * H}" fill="rgba(62,207,122,.18)" stroke="rgba(62,207,122,.6)" stroke-width="${W * 0.0015}"/>`; };
     let z = band(15, 45) + band(Hh - 45, Hh - 15) + band(90, 120) + spalte(10, 30) + spalte(B - 30, B - 10);
+    for (const o of oeffnungenCm(plan)) { if (o.x - 30 > 0) z += spalte(Math.max(0, o.x - 30), o.x - 10); if (o.x + o.b + 30 < B) z += spalte(o.x + o.b + 10, o.x + o.b + 30); }
     z += `<text x="${k.l * W + 6}" y="${yAusCm(plan, 47) * H}" font-size="${W * 0.018}" fill="#3ecf7a" font-weight="800">ZW-u 15–45 cm</text><text x="${k.l * W + 6}" y="${yAusCm(plan, 122) * H}" font-size="${W * 0.018}" fill="#3ecf7a" font-weight="800">ZW-m 90–120 cm</text><text x="${k.l * W + 6}" y="${yAusCm(plan, Hh - 13) * H}" font-size="${W * 0.018}" fill="#3ecf7a" font-weight="800">ZW-o 15–45 cm unter Decke</text>`;
     if (bad && plan.wanne) {
       const w = plan.wanne, xl = Math.min(w.l, w.r) * W, xr = Math.max(w.l, w.r) * W, y225 = yAusCm(plan, 225) * H, yb = k.u * H, d60 = (60 / B) * (k.r - k.l) * W;
@@ -642,7 +683,7 @@
     if (!e) { e = { id: uid(), zeit: Date.now(), raumId, text: "", d: {}, plan: { marks: [], striche: [] } }; p.eintraege.push(e); }
     const fid = e.fotoId || uid(); delete urlCache[fid]; await DB.fotoPut({ id: fid, projektId: p.id, blob: bild.blob });
     e.fotoId = fid; e.wandDaten = w; e.wand = w.wand; e.text = `📐 Wand ${w.wand} – ${mDE(w.b / 100)} × ${mDE(w.hw / 100)} m${w.oeff.length ? ", " + w.oeff.map((o) => OEFF[o.art]).join(", ") : ""}`;
-    e.plan = e.plan || { marks: [], striche: [] }; e.plan.b = w.b / 100; e.plan.hw = w.hw / 100; e.plan.kal = bild.kal;
+    e.plan = e.plan || { marks: [], striche: [] }; e.plan.b = w.b / 100; e.plan.hw = w.hw / 100; e.plan.kal = bild.kal; e.plan.oeffW = (w.oeff || []).filter((o) => o.art !== "wanne").map((o) => ({ x: o.x, b: o.b }));
     const wn = w.oeff.find((o) => o.art === "wanne"); if (wn) e.plan.wanne = { l: bild.kal.l + (wn.x / w.b) * (bild.kal.r - bild.kal.l), r: bild.kal.l + ((wn.x + wn.b) / w.b) * (bild.kal.r - bild.kal.l) }; else delete e.plan.wanne;
     return e;
   }
@@ -679,7 +720,7 @@
         const k = plan.kal, sw = W * (messen ? 0.005 : 0.0025), fa = messen ? "#00e5ff" : "rgba(0,229,255,.55)";
         const linien = !e.wandDaten && (messen || plan.b || plan.hw) ? `<g class="pe-kal">${[["l", k.l, "v"], ["r", k.r, "v"], ["o", k.o, "h"], ["u", k.u, "h"]].map(([n, v, a]) => (a === "v" ? `<line data-k="${n}" x1="${v * W}" y1="0" x2="${v * W}" y2="${H}" stroke="${fa}" stroke-width="${sw}" stroke-dasharray="${W * 0.012}"/>` : `<line data-k="${n}" x1="0" y1="${v * H}" x2="${W}" y2="${v * H}" stroke="${fa}" stroke-width="${sw}" stroke-dasharray="${W * 0.012}"/>`) + (messen ? (a === "v" ? `<circle cx="${v * W}" cy="${H / 2}" r="${W * 0.018}" fill="#00e5ff"/>` : `<circle cx="${W / 2}" cy="${v * H}" r="${W * 0.018}" fill="#00e5ff"/>`) : "")).join("")}${messen ? `<text x="${k.l * W + 8}" y="${H * 0.5 - W * 0.03}" font-size="${W * 0.022}" fill="#00e5ff" font-weight="800">Wandkante</text><text x="${W / 2}" y="${k.u * H - 8}" font-size="${W * 0.022}" fill="#00e5ff" font-weight="800" text-anchor="middle">Boden</text><text x="${W / 2}" y="${k.o * H + W * 0.03}" font-size="${W * 0.022}" fill="#00e5ff" font-weight="800" text-anchor="middle">Decke</text>` : ""}</g>` : "";
         const wanneL = (messen && bad) || wanneModus ? (plan.wanne ? [plan.wanne.l, plan.wanne.r] : []).map((v) => `<line x1="${v * W}" y1="0" x2="${v * W}" y2="${H}" stroke="#ff9f1a" stroke-width="${W * 0.004}"/><circle cx="${v * W}" cy="${H * 0.7}" r="${W * 0.016}" fill="#ff9f1a"/>`).join("") : "";
-        svg.innerHTML = (zonen ? zonenSvg(plan, W, H, bad) : "") + linien + wanneL + (plan.striche || []).map((st) => `<polyline points="${st.map(([x, y]) => `${x * W},${y * H}`).join(" ")}" fill="none" stroke="#ff2d2d" stroke-width="${W * 0.006}" stroke-linecap="round" stroke-linejoin="round"/>`).join("") + plan.marks.map((m) => symSvg(m, W, H, m.id === sel)).join("");
+        svg.innerHTML = (zonen ? zonenSvg(plan, W, H, bad) : "") + linien + wanneL + (plan.striche || []).map((st) => `<polyline points="${st.map(([x, y]) => `${x * W},${y * H}`).join(" ")}" fill="none" stroke="#ff2d2d" stroke-width="${W * 0.006}" stroke-linecap="round" stroke-linejoin="round"/>`).join("") + plan.marks.filter((m) => istOe(m.t)).map((m) => oeSvg(plan, m, W, H, m.id === sel)).join("") + linealSvg(plan, W, H) + plan.marks.filter((m) => !istOe(m.t)).map((m) => symSvg(m, W, H, m.id === sel)).join("") + (sel && plan.marks.find((m) => m.id === sel) ? liveMass(plan, plan.marks.find((m) => m.id === sel), W, H) : "");
         $$("[data-t]", d).forEach((b) => b.classList.toggle("on", b.dataset.t === werkzeug));
         $$("[data-w]", d).forEach((b) => b.classList.toggle("on", b.dataset.w === wand));
         if ($('[data-a="mess"]', d)) $('[data-a="mess"]', d).classList.toggle("volt", messen); $('[data-a="zonen"]', d).classList.toggle("volt", zonen);
@@ -690,6 +731,22 @@
           return;
         }
         const m = plan.marks.find((x) => x.id === sel); const lg = m ? lage(plan, m) : {};
+        if (m && istOe(m.t)) {
+          const fen = istFenster(m.t);
+          const knoepfe = (feld, werte) => werte.map((v) => `<button data-of="${feld}" data-ov="${v}" class="${m[feld] === v ? "on" : ""}">${v}</button>`).join("");
+          selBox.innerHTML = `<b>${esc(SYMK[m.t][2])}</b> · <span class="pe-lage">↔ ${oeLinks(plan, m)} cm von links</span> <span class="muted">(mit dem Finger schieben)</span><button data-a="mdel" class="rot">🗑 Löschen</button>
+            <div class="pe-gruppe">Breite: ${knoepfe("b", fen ? [60, 80, 100, 120, 150, 200, 250] : [70, 80, 90, 100, 120, 180])}<button data-a="oeig" data-f="b">✏️</button></div>
+            <div class="pe-gruppe">Höhe: ${knoepfe("hh", fen ? [60, 100, 120, 130, 150, 200] : [201, 211, 220, 226])}<button data-a="oeig" data-f="hh">✏️</button>${fen ? ` · Brüstung: ${knoepfe("br", [0, 50, 80, 90, 100, 120])}<button data-a="oeig" data-f="br">✏️</button>` : ""}</div>
+            <div class="pe-gruppe">Abstand von links genau: <button data-a="oeig" data-f="links">✏️ ${oeLinks(plan, m)} cm eintippen</button></div>`;
+          $$("[data-of]", selBox).forEach((b) => (b.onclick = () => { merken(); m[b.dataset.of] = +b.dataset.ov; zeichne(); }));
+          $$('[data-a="oeig"]', selBox).forEach((b) => (b.onclick = () => {
+            const f = b.dataset.f; const alt = f === "links" ? oeLinks(plan, m) : m[f];
+            const v = prompt(f === "links" ? "Abstand von der linken Wandkante bis zur Öffnung (cm):" : f === "b" ? "Breite (cm):" : f === "hh" ? "Höhe (cm):" : "Brüstungshöhe (cm):", alt); const n = parseFloat(String(v || "").replace(",", ".")); if (!(n >= 0)) return;
+            merken(); if (f === "links") { m.x = xAusCm(plan, n + m.b / 2); } else m[f] = Math.round(n); zeichne();
+          }));
+          $('[data-a="mdel"]', selBox).onclick = () => { merken(); plan.marks = plan.marks.filter((x) => x.id !== sel); sel = null; zeichne(); };
+          return;
+        }
         selBox.innerHTML = m ? `<b>${esc(SYMK[m.t][2])}</b>${lg.links != null ? ` · <span class="pe-lage">↔ ${lg.links} cm von links</span>` : ""}${lg.hoehe != null ? ` · <span class="pe-lage">↕ ${lg.hoehe} cm über Boden</span> <button data-a="hset">als Höhe</button>` : ""} · Höhe: ${HOEHEN.map(([h, t]) => `<button data-h="${h}" class="${(m.h || "") === h ? "on" : ""}">${t}</button>`).join("")}<button data-a="mdel" class="rot">🗑 Löschen</button>` : "";
         $$("[data-h]", selBox).forEach((b) => (b.onclick = () => { merken(); m.h = b.dataset.h; if (e.wandDaten && m.h) m.y = yAusCm(plan, +m.h); zeichne(); }));
         if (m) { const zp = zonenPruefung(plan, m, bad); if (zp.length) selBox.insertAdjacentHTML("beforeend", `<div class="pe-zone">${zp.map((x) => `<span class="${x.ok ? "z-ok" : "z-no"}">${x.t}</span>`).join("")}</div>`); }
@@ -714,6 +771,11 @@
         const g = ev.target.closest("[data-m]");
         if (g && werkzeug !== "stift") { merken(); sel = g.dataset.m; drag = plan.marks.find((m) => m.id === sel); zeichne(); return; }
         if (werkzeug === "stift") { merken(); strich = [[x, y]]; plan.striche.push(strich); return; }
+        if (istOe(werkzeug)) {
+          if (!plan.b || !plan.hw) { toast("Für Türen/Fenster erst die Wandmaße: „📏 Wand vermessen“ (Breite + Höhe)"); messen = true; zeichne(); return; }
+          merken(); const d0 = OE_DEF[werkzeug]; const m = { id: uid(), t: werkzeug, x, y: yAusCm(plan, 0), b: d0.b, hh: d0.hh, br: d0.br };
+          plan.marks.push(m); sel = m.id; drag = m; zeichne(); return;
+        }
         merken(); const m = { id: uid(), t: werkzeug, x, y, h: (SYMK[werkzeug] || [])[6] || "" };
         if (e.wandDaten && m.h) m.y = yAusCm(plan, +m.h);
         plan.marks.push(m); sel = m.id; drag = m; zeichne();
@@ -721,6 +783,7 @@
       svg.addEventListener("pointermove", (ev) => {
         if (linie) { const [x, y] = pos(ev); if (linie === "wl") plan.wanne.l = x; else if (linie === "wr") plan.wanne.r = x; else plan.kal[linie] = linie === "l" || linie === "r" ? x : y; zeichne(); return; }
         if (!drag && !strich) return; const [x, y] = pos(ev); bewegt = true;
+        if (drag && istOe(drag.t)) { drag.x = x; if (istFenster(drag.t) && plan.hw) { const k = plan.kal || KAL0; const mitteCm = ((k.u - y) / (k.u - k.o)) * plan.hw * 100; drag.br = Math.max(0, Math.round((mitteCm - drag.hh / 2) / 5) * 5); } zeichne(); return; }
         if (drag) { drag.x = x; drag.y = y; if (e.wandDaten && plan.hw) { const lg = lage(plan, drag); if (lg.hoehe != null && drag.h) drag.h = String(Math.max(0, Math.round(lg.hoehe / 5) * 5)); } zeichne(); } else { strich.push([x, y]); zeichne(); }
       });
       const los = () => { linie = null; drag = null; if (strich && strich.length < 2) plan.striche.pop(); strich = null; };

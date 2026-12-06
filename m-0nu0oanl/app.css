@@ -112,7 +112,7 @@ body.gesperrt > *:not(.sperre):not(.dlg-bg) { visibility: hidden; }
 .foto-k span.neu { color: #fff; }
 /* Einzeichnen-Editor */
 .pe { position: fixed; inset: 0; z-index: 55; background: #000; display: flex; flex-direction: column; }
-.pe-top { display: flex; align-items: center; gap: 8px; padding: max(8px, env(safe-area-inset-top)) 10px 8px; background: var(--bg2); }
+.pe-top { display: flex; align-items: center; gap: 8px; padding: max(8px, env(safe-area-inset-top)) 10px 8px; background: var(--bg2); overflow-x: auto; flex-wrap: nowrap; } .pe-top > * { flex: none; } .pe-top .btn { white-space: nowrap; }
 .pe-top .btn.volt { margin-left: auto; }
 .pe-wand { display: flex; align-items: center; gap: 4px; font-size: 14px; color: var(--muted); } .pe-wand button { width: 38px; height: 38px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg3); font-weight: 800; cursor: pointer; } .pe-wand button.on { background: var(--volt); color: var(--ink); }
 .pe-hilfe { font-size: 13px; color: var(--muted); padding: 4px 12px; background: var(--bg2); }
