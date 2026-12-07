@@ -158,3 +158,5 @@ input.fehlt { border: 2px solid var(--bad); background: rgba(255,107,74,.08); }
 .sk-box { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 18px; border: 2px solid var(--line); }
 .sk-punkt.ok { border-color: var(--ok); background: rgba(62,207,122,.10); } .sk-punkt.ok .sk-box { background: var(--ok); border-color: var(--ok); color: #06210f; }
 .sk-fertig, .sk-stopp { padding: 16px; border-radius: var(--r); font-size: 18px; margin-bottom: 14px; text-align: center; } .sk-fertig { background: rgba(62,207,122,.18); color: var(--ok); } .sk-stopp { background: rgba(255,107,74,.16); color: var(--bad); }
+
+.pe-zoom button[data-a="symgr"] { font-size: 12px; height: auto; width: auto; min-width: 52px; padding: 6px 6px; line-height: 1.2; white-space: nowrap; }

@@ -284,7 +284,7 @@
       $$("[data-s]", el).forEach((b) => (b.onclick = () => { const i = +b.dataset.s; if (i === 0) $('[data-a="kunde"]', el).click(); else if (i === 1) $('[data-a="raum"]', el).click(); else if (i === 2) { const t = $(".diktat", el); if (t) t.focus(); } else location.hash = "pruefen/" + p.id; }));
       $('[data-a="kunde"]', el).onclick = async () => { if (await kundeBearbeiten(p)) { await DB.put(p); zeichne(); } };
       $(".pnotiz", el).onchange = (e) => { p.notiz = e.target.value; DB.put(p); };
-      $('[data-a="del"]', el).onclick = async () => { if ((await frage("Aufmaß wirklich löschen?", p.gesendet ? "Es ist schon im Büro angekommen." : "⚠️ Es wurde noch NICHT ans Büro gesendet!", [["ja", "Löschen", "danger"], ["", "Abbrechen"]])) === "ja") { for (const e of p.eintraege) if (e.fotoId) await DB.fotoDel(e.fotoId); await DB.del(p.id); location.hash = "home"; } };
+      $('[data-a="del"]', el).onclick = async () => { if ((await frage("Aufmaß wirklich löschen?", p.gesendet ? "Es ist schon im Büro angekommen." : "⚠️ Es wurde noch NICHT ans Büro gesendet!", [["ja", "Löschen", "danger"], ["", "Abbrechen"]])) === "ja") { for (const e of p.eintraege) { if (e.fotoId) await DB.fotoDel(e.fotoId); if (e.planFotoId) await DB.fotoDel(e.planFotoId); } await DB.del(p.id); location.hash = "home"; } };
       const ga = $('.unten [data-a="galerie"]'); const fi = $('.unten [data-a="foto"]');
       if (fi && ga) ga.onchange = (e) => fi.onchange(e);
       if (fi) fi.onchange = async (e) => {
@@ -426,9 +426,11 @@
   const HOEHEN = [["", "–"], ["30", "30 cm"], ["105", "105 (Schalter)"], ["115", "115 (Küche)"], ["120", "120"], ["130", "130"], ["150", "150"], ["160", "160"], ["200", "200"], ["210", "210"], ["220", "220"]];
   const planText = (e) => { const z = {}; (e.plan.marks || []).filter((m) => !istOe(m.t)).forEach((m) => (z[m.t] = (z[m.t] || 0) + 1)); return (e.wand ? `Wand ${e.wand}${e.plan.b ? ` (${mDE(e.plan.b)} × ${mDE(e.plan.hw || "?")} m)` : ""}: ` : "") + Object.entries(z).map(([t, n]) => `${n}× ${SYMK[t] ? SYMK[t][2] : t}`).join(", "); };
   const planDetail = (e) => (e.plan.marks || []).map((m) => `${SYMK[m.t] ? SYMK[m.t][2] : m.t}${m.links != null ? ` ${m.links} cm v. links` : ""}${m.h ? `, ${m.h} cm hoch` : ""}`).join("; ");
+  const SYM_GR = { k: [0.5, "klein"], m: [0.72, "mittel"], g: [1, "groß"] };
+  const symR = (W) => W * 0.028 * (SYM_GR[einst().symGr] || SYM_GR.k)[0];
   function symSvg(m, W, H, sel) {
-    const s = SYMK[m.t] || ["", "?", "", "#ccc", "#111"]; const x = m.x * W, y = m.y * H, r = W * 0.028;
-    return `<g data-m="${m.id}" transform="translate(${x},${y})"><circle r="${r * 1.9}" fill="transparent"/>${sel ? `<circle r="${r * 1.45}" fill="none" stroke="#fff" stroke-width="${r * 0.18}" stroke-dasharray="${r * 0.4}"/>` : ""}<circle r="${r}" fill="${s[3]}" stroke="#111" stroke-width="${r * 0.14}"/><text y="${r * 0.36}" text-anchor="middle" font-size="${r * (s[1].length > 2 ? 0.7 : 0.95)}" font-weight="800" fill="${s[4]}" font-family="Inter, Arial, sans-serif">${esc(s[1])}</text>${m.g ? `<circle cx="${r * 0.95}" cy="${-r * 0.95}" r="${r * 0.55}" fill="${GRUPPE_FARBE[m.g]}" stroke="#111" stroke-width="${r * 0.1}"/><text x="${r * 0.95}" y="${-r * 0.72}" text-anchor="middle" font-size="${r * 0.65}" font-weight="900" fill="#111" font-family="Inter, Arial, sans-serif">${m.g}</text>` : ""}${m.h ? `<rect x="${-r * 1.3}" y="${r * 1.15}" width="${r * 2.6}" height="${r * 0.95}" rx="${r * 0.2}" fill="#111"/><text y="${r * 1.85}" text-anchor="middle" font-size="${r * 0.7}" font-weight="700" fill="#fff" font-family="Inter, Arial, sans-serif">${m.h} cm</text>` : ""}</g>`;
+    const s = SYMK[m.t] || ["", "?", "", "#ccc", "#111"]; const x = m.x * W, y = m.y * H, r = symR(W);
+    return `<g data-m="${m.id}" transform="translate(${x},${y})"><circle r="${Math.max(r * 1.9, W * 0.035)}" fill="transparent"/>${sel ? `<circle r="${r * 1.45}" fill="none" stroke="#fff" stroke-width="${r * 0.18}" stroke-dasharray="${r * 0.4}"/>` : ""}<circle r="${r}" fill="${s[3]}" stroke="#111" stroke-width="${r * 0.14}"/><text y="${r * 0.36}" text-anchor="middle" font-size="${r * (s[1].length > 2 ? 0.7 : 0.95)}" font-weight="800" fill="${s[4]}" font-family="Inter, Arial, sans-serif">${esc(s[1])}</text>${m.g ? `<circle cx="${r * 0.95}" cy="${-r * 0.95}" r="${r * 0.55}" fill="${GRUPPE_FARBE[m.g]}" stroke="#111" stroke-width="${r * 0.1}"/><text x="${r * 0.95}" y="${-r * 0.72}" text-anchor="middle" font-size="${r * 0.65}" font-weight="900" fill="#111" font-family="Inter, Arial, sans-serif">${m.g}</text>` : ""}${m.h ? `<rect x="${-r * 1.3}" y="${r * 1.15}" width="${r * 2.6}" height="${r * 0.95}" rx="${r * 0.2}" fill="#111"/><text y="${r * 1.85}" text-anchor="middle" font-size="${r * 0.7}" font-weight="700" fill="#fff" font-family="Inter, Arial, sans-serif">${m.h} cm</text>` : ""}</g>`;
   }
   // Öffnung (Tür/Fenster) als Rechteck in Bild-Anteilen; m.x = Mitte, Unterkante = Brüstung
   function oeRect(plan, m) {
@@ -468,7 +470,7 @@
       ctx.fillStyle = "#333"; ctx.font = `800 ${W * 0.02}px Inter, Arial, sans-serif`; ctx.textAlign = "center"; ctx.fillText(`${SYMK[m.t][2].replace(/ \d+$/, "")} ${m.b} · ${oeLinks(plan, m)} cm v. l.`, rr.x * W + (rr.w * W) / 2, rr.y * H + W * 0.03);
     }
     for (const m of (plan.marks || []).filter((q) => !istOe(q.t))) {
-      const s = SYMK[m.t] || ["", "?", "", "#ccc", "#111"]; const x = m.x * W, y = m.y * H, r = W * 0.028;
+      const s = SYMK[m.t] || ["", "?", "", "#ccc", "#111"]; const x = m.x * W, y = m.y * H, r = symR(W);
       ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = s[3]; ctx.fill(); ctx.lineWidth = r * 0.14; ctx.strokeStyle = "#111"; ctx.stroke();
       ctx.fillStyle = s[4]; ctx.font = `800 ${r * (s[1].length > 2 ? 0.7 : 0.95)}px Inter, Arial, sans-serif`; ctx.textAlign = "center"; ctx.fillText(s[1], x, y + r * 0.36);
       if (m.g) { ctx.beginPath(); ctx.arc(x + r * 0.95, y - r * 0.95, r * 0.55, 0, Math.PI * 2); ctx.fillStyle = GRUPPE_FARBE[m.g]; ctx.fill(); ctx.lineWidth = r * 0.1; ctx.strokeStyle = "#111"; ctx.stroke(); ctx.fillStyle = "#111"; ctx.font = `900 ${r * 0.65}px Inter, Arial, sans-serif`; ctx.fillText(m.g, x + r * 0.95, y - r * 0.72); }
@@ -701,7 +703,7 @@
       d.innerHTML = `<div class="pe-top"><button class="btn sm" data-a="abbr">Abbrechen</button><span class="pe-wand">Wand: ${["", "1", "2", "3", "4"].map((w) => `<button data-w="${w}">${w || "–"}</button>`).join("")}</span>${e.wandDaten ? `<button class="btn sm" data-a="wmass">📐 Maße/Tür</button>` : `<button class="btn sm" data-a="mess">📏 Wand vermessen</button>`}<button class="btn sm" data-a="zonen">🧭 Zonen</button><button class="btn sm" data-a="undo">↶</button><button class="btn sm volt" data-a="ok">✔ Fertig</button></div>
         <div class="pe-hilfe">1. Symbol unten wählen → 2. auf die ${e.wandDaten ? "Wand" : "Foto-Stelle"} tippen → 3. mit Finger/Stift verschieben. Antippen = Höhe, Licht-Gruppe, löschen.</div>
         <div class="pe-mitte"><div class="pe-buehne"><div class="pe-wrap"><img src="${url}" alt=""><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"></svg></div></div>
-          <div class="pe-zoom"><button data-z="1.4" title="Vergrößern">🔍＋</button><button data-z="0.714" title="Verkleinern">🔍−</button><button data-a="hand" title="Wand verschieben">✋</button></div>
+          <div class="pe-zoom"><button data-z="1.4" title="Vergrößern">🔍＋</button><button data-z="0.714" title="Verkleinern">🔍−</button><button data-a="hand" title="Wand verschieben">✋</button><button data-a="symgr" title="Symbolgröße">⚪ ${(SYM_GR[einst().symGr] || SYM_GR.k)[1]}</button></div>
           <div class="pe-sel"></div></div>
         <div class="pe-gr">${SYM_GRUPPEN.map((g) => `<button data-g="${esc(g)}">${esc(g)}</button>`).join("")}</div>
         <div class="pe-pal"></div>`;
@@ -711,6 +713,7 @@
       const passen = () => { const bw = buehne.clientWidth - 12, bh = buehne.clientHeight - 12; const basis = Math.max(120, Math.min(bw, bh * (W / H))); pimg.style.width = Math.round(basis * zoom) + "px"; buehne.classList.toggle("gross", zoom > 1.01); };
       const beiGroesse = () => passen(); window.addEventListener("resize", beiGroesse); setTimeout(passen, 0);
       $$("[data-z]", d).forEach((b) => (b.onclick = () => { zoom = Math.min(4, Math.max(1, zoom * +b.dataset.z)); if (zoom < 1.05) zoom = 1; passen(); }));
+      $('[data-a="symgr"]', d).onclick = (ev) => { const e2 = einst(); const r = ["k", "m", "g"]; e2.symGr = r[(r.indexOf(e2.symGr || "k") + 1) % 3]; einstSpeichern(e2); ev.currentTarget.textContent = "⚪ " + SYM_GR[e2.symGr][1]; zeichne(); toast("Symbole: " + SYM_GR[e2.symGr][1]); };
       $('[data-a="hand"]', d).onclick = (ev) => { hand = !hand; svg.style.pointerEvents = hand ? "none" : ""; ev.currentTarget.classList.toggle("on", hand); toast(hand ? "✋ Wand verschieben – zum Einzeichnen nochmal ✋ tippen" : "✏️ Einzeichnen"); };
       const palette = () => {
         $(".pe-pal", d).innerHTML = `<button data-t="stift" title="Stift">✏️<small>Stift / Kringel</small></button>` + SYM.filter((x) => x[5] === gruppe).map(([k, l, n, bg, fg]) => `<button data-t="${k}"><i style="background:${bg};color:${fg}">${esc(l)}</i><small>${esc(n)}</small></button>`).join("");
