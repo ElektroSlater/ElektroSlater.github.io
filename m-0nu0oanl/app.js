@@ -176,7 +176,7 @@
     const [name, arg] = (location.hash.slice(1) || "home").split("/");
     $$(".top nav a").forEach((a) => a.classList.toggle("on", a.dataset.n === name || (name === "projekt" && a.dataset.n === "home") || (name === "pruefen" && a.dataset.n === "home")));
     const main = $("#main"); main.innerHTML = ""; window.scrollTo(0, 0); $$(".unten").forEach((x) => x.remove());
-    const v = { home, projekt: projektSeite, pruefen: pruefSeite, lernen, hilfe, einst: einstSeite }[name] || home;
+    const v = { home, projekt: projektSeite, pruefen: pruefSeite, lernen, hilfe, einst: einstSeite, sicher: sicherSeite }[name] || home;
     await v(main, arg ? decodeURIComponent(arg) : undefined);
   }
 
@@ -186,7 +186,8 @@
     const kb = kundenBuero();
     el.innerHTML = `<h1>Guten Tag 👋</h1><p class="muted">Aufmaß beim Kunden – Raum für Raum per Sprache, mit Fotos. Danach schickst du alles ans Büro.</p>
       <div class="kacheln"><a class="kachel volt" href="#" data-a="neu"><span>📐</span><b>Neues Aufmaß</b><small>Kunde wählen, los geht's</small></a>
-      <a class="kachel" href="#lernen"><span>📚</span><b>Lernen</b><small>Karteikarten & Quiz</small></a></div>
+      <a class="kachel" href="#lernen"><span>📚</span><b>Lernen</b><small>Karteikarten & Quiz</small></a>
+      <a class="kachel sicher" href="#sicher"><span>⚡</span><b>Vor dem Arbeiten</b><small>Freischalten – Checkliste, 2 Minuten</small></a></div>
       <div class="card"><h3>Meine Aufmaße</h3>${liste.length ? `<ul class="liste">${liste.map((p) => `<li><a href="#projekt/${p.id}"><div><b>${esc(p.kunde.name || "Ohne Namen")}</b><small>${dDE(p.datum)} · ${p.raeume.length} Räume · ${p.eintraege.length} Einträge</small></div>${p.gesendet ? '<span class="badge ok">✓ im Büro</span>' : '<span class="badge warn">noch nicht gesendet</span>'}</a></li>`).join("")}</ul>` : `<p class="muted">Noch keins. Tippe auf „Neues Aufmaß“.</p>`}</div>
       <div class="card"><h3>👥 Kunden aus dem Büro</h3><p class="muted">${kb.kunden.length ? `${kb.kunden.length} Kunden, Stand ${dDE(kb.stand)}.` : "Noch nicht geladen."} Die Liste legt die Büro-App am Mac automatisch in iCloud Drive → Elektro Slater → Mobil.</p>
         <label class="btn">🔄 Kunden aus dem Büro laden<input type="file" accept=".json,application/json" hidden data-a="kunden"></label></div>
@@ -905,6 +906,51 @@
     setTimeout(() => window.print(), 200);
   }
 
+  // ---------- Vor dem Arbeiten: Freischalten ----------
+  const SICHER = [
+    ["🔎", "Stromkreis gefunden", "Radio, Lampe oder Steckdosentester einstecken, LS ausschalten – geht es aus? Oder mit dem Stromkreisfinder. <b>Der Beschriftung im Verteiler nicht trauen.</b>"],
+    ["🔒", "Ausgeschaltet und gesperrt", "LS aus und <b>Sicherungssperre mit Schloss</b> drauf. Bei Herd/Drehstrom: alle 3 LS."],
+    ["🪧", "Schild hängt – Kunde weiß Bescheid", "„Nicht einschalten – es wird gearbeitet“. Dem Kunden sagen, dass er nichts einschaltet."],
+    ["✅", "Prüfer vorher getestet", "Zweipoliger Spannungsprüfer (Duspol) an einer Steckdose, die <b>sicher Spannung hat</b>. Kein Phasenprüfer-Schraubendreher."],
+    ["📏", "Alle Adern in der Dose gemessen", "<b>L–N, L–PE, N–PE</b> – an jeder Ader in der Dose, nicht nur an der Steckdose. Durchgeschleifte Leitungen und fremde Stromkreise!"],
+    ["🔁", "Prüfer nachher nochmal getestet", "Wieder an der bekannten Steckdose. Nur so weißt du, dass der Prüfer die ganze Zeit funktioniert hat."],
+    ["🛡", "Nachbarteile abgedeckt", "Steht in der Nähe noch etwas unter Spannung? Abdecken oder mit freischalten."],
+  ];
+  const SICHER_FALLEN = ["<b>Altbau / Nullung (TN-C):</b> Der N oder PEN kann Spannung haben, obwohl der LS aus ist – N nie ohne Messen auftrennen.",
+    "<b>Zweiter Verteiler</b> (Keller, Garage, Unterverteiler) – Stromkreis kommt von woanders.",
+    "<b>PV-Anlage, Batteriespeicher, USV, Notstrom</b> – Spannung von der anderen Seite.",
+    "<b>Der FI schützt nicht immer:</b> L und N gleichzeitig angefasst = kein Auslösen.",
+    "<b>Wechselschaltung:</b> Korrespondierende Drähte können je nach Schalterstellung Spannung haben."];
+  const SICHER_KARTEN = [
+    ["Woran erkennst du sicher den richtigen Stromkreis?", "Verbraucher (Radio, Lampe, Tester) einstecken und den LS ausschalten – oder Stromkreisfinder. Die Beschriftung im Verteiler ist oft falsch, besonders im Altbau.", "DIN VDE 0105-100 – Freischalten"],
+    ["Wie lauten die 5 Sicherheitsregeln?", "1. Freischalten. 2. Gegen Wiedereinschalten sichern. 3. Spannungsfreiheit allpolig feststellen. 4. Erden und kurzschließen. 5. Benachbarte, unter Spannung stehende Teile abdecken oder abschranken.", "DIN VDE 0105-100"],
+    ["Womit sicherst du einen LS gegen Wiedereinschalten?", "Sicherungssperre (Clip mit Schloss) + Warnschild „Nicht einschalten“ + Kunde informieren. Nur ausschalten reicht nicht.", "DIN VDE 0105-100"],
+    ["Warum testest du den Spannungsprüfer VOR und NACH dem Messen?", "Vorher: Funktioniert er? Nachher: Hat er die ganze Zeit funktioniert? Ein kaputter Prüfer zeigt „keine Spannung“ – das ist lebensgefährlich.", "DIN EN 61243-3 (zweipolige Spannungsprüfer)"],
+    ["Darf man mit dem Phasenprüfer-Schraubendreher Spannungsfreiheit feststellen?", "Nein. Nur mit einem zweipoligen Spannungsprüfer. Der Phasenprüfer zeigt je nach Schuhwerk und Boden nichts an.", "DIN EN 61243-3"],
+    ["Welche Leiter misst du in der Dose?", "Jede Ader: L–N, L–PE, N–PE. Auch fremde, durchgeschleifte Leitungen in derselben Dose.", "DIN VDE 0105-100"],
+    ["Warum ist der N im Altbau gefährlich?", "Bei Nullung oder gemeinsamem N mehrerer Stromkreise kann der N Spannung führen, obwohl dein LS aus ist. N nie ohne Messen auftrennen.", "DIN VDE 0100-410"],
+    ["Was machst du, wenn du unsicher bist, welcher Stromkreis es ist?", "Großzügig abschalten: ganze FI-Gruppe oder Hauptschalter. Kurz unbequem – aber du gehst sicher nach Hause.", ""],
+    ["Woher kann trotz ausgeschaltetem LS Spannung kommen?", "Zweiter Verteiler, falsch beschriftete Sicherung, gemeinsamer N, PV-Anlage, Batteriespeicher, USV/Notstrom, Drehstrom mit mehreren LS.", ""],
+  ];
+  async function sicherSeite(el) {
+    const ok = new Set();
+    const zeig = () => {
+      const fertig = ok.size === SICHER.length;
+      el.innerHTML = `<a href="#home">‹ Start</a><h1>⚡ Vor dem Arbeiten</h1><p class="muted">Jedes Mal – auch bei „nur schnell eine Steckdose“. Tippe jeden Punkt an, wenn er erledigt ist.</p>
+        <div class="fortschritt"><i style="width:${Math.round((ok.size / SICHER.length) * 100)}%"></i></div>
+        <div class="sk-liste">${SICHER.map(([ic, t, info], i) => `<button class="sk-punkt ${ok.has(i) ? "ok" : ""}" data-i="${i}"><span class="sk-box">${ok.has(i) ? "✓" : i + 1}</span><span><b>${ic} ${t}</b><small>${info}</small></span></button>`).join("")}</div>
+        ${fertig ? `<div class="sk-fertig">✅ Alles erledigt – <b>jetzt</b> darfst du arbeiten.<br><small>Kein Hudeln. Bei Zweifel: lieber nochmal messen.</small></div>` : `<div class="sk-stopp">✋ Noch ${SICHER.length - ok.size} offen – <b>Hände weg</b> von den Drähten.</div>`}
+        <div class="card"><h3>⚠️ Fallen – hier sterben auch Erfahrene</h3><ul>${SICHER_FALLEN.map((x) => `<li>${x}</li>`).join("")}</ul>
+        <div class="naechst" style="font-size:14px">💡 <span><b>Unsicher?</b> Dann die ganze FI-Gruppe oder den Hauptschalter ausschalten. Kein Profi lacht über jemanden, der zu viel abgeschaltet hat.</span></div></div>
+        <div class="card"><h3>🧰 Immer dabei</h3><ul><li>Zweipoliger Spannungsprüfer (Duspol o. ä.)</li><li>2–3 Sicherungssperren + Schloss</li><li>Schild „Nicht einschalten“</li><li>Stromkreisfinder</li><li>VDE-Werkzeug – nur als Reserve, kein Ersatz fürs Freischalten</li></ul>
+        <p class="muted" style="font-size:13px">Pluspunkt beim Kunden: falsche Beschriftung im Verteiler gleich korrigieren.</p></div>
+        <div class="row" style="gap:10px;margin-bottom:30px"><button class="btn grow" data-a="neu">↻ Neu starten</button><a class="btn grow" href="#lernen/sicher">📚 Lernkarten</a></div>`;
+      $$(".sk-punkt", el).forEach((b) => (b.onclick = () => { const i = +b.dataset.i; ok.has(i) ? ok.delete(i) : ok.add(i); const y = window.scrollY; zeig(); window.scrollTo(0, y); if (ok.size === SICHER.length) toast("✅ Sicher freigeschaltet"); }));
+      $('[data-a="neu"]', el).onclick = () => { ok.clear(); zeig(); window.scrollTo(0, 0); };
+    };
+    zeig();
+  }
+
   // ---------- Lernen ----------
   const L = D.lern; const YT = (q) => `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
   const STAT_KEY = "slm-lern";
@@ -912,6 +958,7 @@
   function lernKarten() {
     const kap = {}; Object.entries(L.kap).forEach(([k, t]) => (kap[k] = { t, karten: [] }));
     L.karten.forEach((k) => { const m = L.meta[k.t] || { k: 9 }; (kap[m.k] = kap[m.k] || { t: L.kap[9], karten: [] }).karten.push({ f: k.t, a: k.a, m }); });
+    kap.sicher = { t: "⚡ Freischalten in der Praxis", karten: SICHER_KARTEN.map(([f, a, n]) => ({ f, a, m: { n } })) };
     kap.smart = { t: "🏡 Smart Home & Netzwerk", karten: L.smart.map((k) => ({ f: k.t, a: k.a, m: k })) };
     kap.kunde = { t: "🙅 Was Kunden wollen – was du sagst", karten: L.darfNicht.map(([f, a]) => ({ f, a, m: {} })) };
     kap.spick = { t: "⚡ Spickzettel Normen", karten: L.spick.flatMap((g) => g.e.map(([f, a, n]) => ({ f, a, m: { n, v: f.replace(/[„“?]/g, "") } }))) };
@@ -926,7 +973,7 @@
         <div class="card"><b>${gew} von ${alle.length} Karten gewusst</b><div class="fortschritt"><i style="width:${Math.round((gew / alle.length) * 100)}%"></i></div>
         <div class="row" style="margin-top:10px"><a class="btn volt grow" href="#lernen/mix">🎲 Quiz: Schwächen zuerst</a></div></div>
         <div class="kap-liste">${Object.entries(kap).map(([k, g]) => { const n = g.karten.filter((c) => s[c.id] === "ok").length; return `<a href="#lernen/${k}"><span>${esc(g.t)}</span><span class="badge ${n === g.karten.length ? "ok" : ""}">${n}/${g.karten.length}</span></a>`; }).join("")}
-        <a href="#lernen/buch"><span>📖 Dein DIN-Handbuch – Leseplan</span><span class="badge">Seiten</span></a><a href="#lernen/anklemmen"><span>🔌 Schaltungen anklemmen (Aus/Wechsel/Kreuz)</span><span class="badge">Skizzen</span></a></div>`;
+        <a href="#sicher"><span>⚡ Checkliste: Vor dem Arbeiten (Freischalten)</span><span class="badge">abhaken</span></a><a href="#lernen/buch"><span>📖 Dein DIN-Handbuch – Leseplan</span><span class="badge">Seiten</span></a><a href="#lernen/anklemmen"><span>🔌 Schaltungen anklemmen (Aus/Wechsel/Kreuz)</span><span class="badge">Skizzen</span></a></div>`;
       return;
     }
     if (arg === "anklemmen") {

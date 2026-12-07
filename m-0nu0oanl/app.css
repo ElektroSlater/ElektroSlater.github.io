@@ -150,3 +150,11 @@ body.gesperrt > *:not(.sperre):not(.dlg-bg) { visibility: hidden; }
 
 .wd-ok, .wd-fehler { padding: 10px 12px; border-radius: 10px; margin: 6px 0 10px; font-size: 15px; } .wd-ok { background: rgba(62,207,122,.14); color: var(--ok); } .wd-fehler { background: rgba(255,107,74,.15); color: var(--bad); font-weight: 600; }
 input.fehlt { border: 2px solid var(--bad); background: rgba(255,107,74,.08); }
+
+.kachel.sicher { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 14px; background: rgba(255,107,74,.14); border-color: var(--bad); } .kachel.sicher span { font-size: 32px; } .kachel.sicher small { display: block; }
+.sk-liste { display: flex; flex-direction: column; gap: 10px; margin: 14px 0; }
+.sk-punkt { display: flex; gap: 14px; align-items: flex-start; text-align: left; padding: 14px; border-radius: var(--r); background: var(--bg2); border: 2px solid var(--line); color: var(--text); font: inherit; cursor: pointer; }
+.sk-punkt > span > b { display: block; font-size: 17px; margin-bottom: 4px; } .sk-punkt small b { color: var(--text); } .sk-punkt small { color: var(--muted); font-size: 14px; line-height: 1.4; }
+.sk-box { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 18px; border: 2px solid var(--line); }
+.sk-punkt.ok { border-color: var(--ok); background: rgba(62,207,122,.10); } .sk-punkt.ok .sk-box { background: var(--ok); border-color: var(--ok); color: #06210f; }
+.sk-fertig, .sk-stopp { padding: 16px; border-radius: var(--r); font-size: 18px; margin-bottom: 14px; text-align: center; } .sk-fertig { background: rgba(62,207,122,.18); color: var(--ok); } .sk-stopp { background: rgba(255,107,74,.16); color: var(--bad); }
