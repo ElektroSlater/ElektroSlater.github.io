@@ -483,6 +483,8 @@
   const SCHALT_T = ["sch1", "schw", "schk", "schs", "taster", "dimmer", "knx", "kontroll", "bwm", "praes"];
   const LICHT_T = ["auslass", "wandl", "spot", "ledleiste", "aussenl"];
   const GRUPPEN_BUCHST = ["A", "B", "C", "D", "E", "F"];
+  // Automatisch: normale Lichtschalter und Leuchten eines Raums gehören zu „Licht A“ (Hauptlicht) – änderbar per Antippen
+  const AUTO_T = ["sch1", "schw", "schk", "schs", "taster", "dimmer", "auslass", "spot", "ledleiste"];
   const GRUPPE_FARBE = { A: "#ff2d95", B: "#00c2ff", C: "#ff9f1a", D: "#7cff4f", E: "#b388ff", F: "#ffe14d" };
   function schaltungVon(n) {
     if (n <= 0) return { art: "kein Schalter eingezeichnet", kurz: "–", key: "" };
@@ -768,6 +770,9 @@
       };
       const pos = (ev) => { const r = svg.getBoundingClientRect(); return [Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height))]; };
       let drag = null, strich = null, bewegt = false, linie = null;
+      const raumMarks = () => [...plan.marks, ...p.eintraege.filter((e2) => e2 !== e && e2.raumId === e.raumId && e2.plan).flatMap((e2) => e2.plan.marks || [])];
+      const hauptGruppe = () => { const z = {}; raumMarks().forEach((x) => x.g && (z[x.g] = (z[x.g] || 0) + 1)); return Object.keys(z).sort((a, b) => z[b] - z[a])[0] || "A"; };
+      if (!raumMarks().some((x) => x.g)) plan.marks.forEach((x) => { if (AUTO_T.includes(x.t)) x.g = "A"; });
       svg.addEventListener("pointerdown", (ev) => {
         ev.preventDefault(); svg.setPointerCapture(ev.pointerId); const [x, y] = pos(ev); bewegt = false;
         if (messen && bad && plan.wanne) { const dl = Math.abs(x - plan.wanne.l), dr = Math.abs(x - plan.wanne.r); if (Math.min(dl, dr) < 0.04) { merken(); linie = dl < dr ? "wl" : "wr"; return; } }
@@ -782,6 +787,7 @@
         }
         merken(); const m = { id: uid(), t: werkzeug, x, y, h: (SYMK[werkzeug] || [])[6] || "" };
         if (e.wandDaten && m.h) m.y = yAusCm(plan, +m.h);
+        if (AUTO_T.includes(m.t)) { m.g = hauptGruppe(); const n = raumMarks().filter((x) => x.g === m.g && SCHALT_T.includes(x.t)).length + (SCHALT_T.includes(m.t) ? 1 : 0); if (SCHALT_T.includes(m.t)) toast(`💡 Licht ${m.g}: ${n} Schalter → ${schaltungVon(n).art}`); }
         plan.marks.push(m); sel = m.id; drag = m; zeichne();
       });
       svg.addEventListener("pointermove", (ev) => {
@@ -845,7 +851,7 @@
       for (const [g, v] of Object.entries(vergl)) if (v.p !== v.s && (KAT[g] || GN[g])) w.push(`${GN[g] || KAT[g].n}: ${v.p} eingezeichnet, ${v.s} gesprochen`);
       for (const e of p.eintraege) if (e.raumId === r.id && e.plan) for (const m of e.plan.marks || []) { const z = zonenPruefung(e.plan, m, istBad(r.name)).filter((x) => !x.ok && x.t.startsWith("⛔")); if (z.length) w.push(`${SYMK[m.t] ? SYMK[m.t][2] : m.t} (Wand ${e.wand || "?"}): ${z[0].t.replace("⛔ ", "")}`); }
       const lg = lichtGruppen(p, r.id);
-      const lgHtml = lg.length ? `<div class="pr-licht">${lg.map((x) => `<div><span class="badge" style="background:${GRUPPE_FARBE[x.b]};color:#111">Licht ${x.b}</span> ${x.lichter} Leuchte(n) · ${x.schalter} Schaltstelle(n) → <b>${x.art}</b> <button class="btn sm" data-ak="${artKey(x.schalter)}">🔌 Anklemmen</button>${x.lichter === 0 ? ' <span class="warn">keine Leuchte zugeordnet</span>' : ""}</div>`).join("")}</div>` : "";
+      const lgHtml = lg.length ? `<div class="pr-licht">${lg.map((x) => `<div><span class="badge" style="background:${GRUPPE_FARBE[x.b]};color:#111">Licht ${x.b}</span> ${x.lichter} Leuchte(n) · ${x.schalter} Schaltstelle(n) → <b>${x.art}</b> <button class="btn sm" data-ak="${artKey(x.schalter)}">🔌 Anklemmen</button>${x.lichter === 0 ? ' <span class="muted">· Leuchte an der Decke (nicht eingezeichnet)</span>' : ""}</div>`).join("")}</div>` : "";
       return `<li>${lgHtml ? "" : ""}<div class="row"><span class="badge" style="background:${r.farbe};color:#fff">${esc(r.name)}</span><span class="grow">${massText(rs.mass) || ""} ${Object.entries(rs.items).map(([k, q]) => `· ${q}× ${esc(KAT[k].n)}`).join(" ")} ${rs.frei.map((f) => `· ${f.menge}× ${esc(f.text)}`).join(" ")} · 📷 ${rs.fotos.length}</span></div>${lgHtml}${w.length ? `<div class="warn">⚠️ ${w.join(", ")}</div>` : `<div class="okk">✓ vollständig</div>`}</li>`; }).join("");
     const sum = angebotSumme(p);
     el.innerHTML = `<a href="#projekt/${p.id}">‹ zurück zum Aufmaß</a><h1>✅ Rundgang prüfen</h1><p class="muted">${esc(p.kunde.name || "Kunde fehlt!")} · ${dDE(p.datum)} – schau kurz drüber, bevor du gehst.</p>
