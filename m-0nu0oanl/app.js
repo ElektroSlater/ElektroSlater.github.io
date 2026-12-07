@@ -591,14 +591,16 @@
 
 
   // ---------- Wand-Skizze aus Lasermaßen: hellgraue Wand, brauner Boden, weiße Tür, Fenster – maßstabsgetreu ----------
-  const OEFF = { tuer: "Tür", fenster: "Fenster", wanne: "Wanne/Dusche", nische: "Nische/Möbel" };
+  const OEFF = { tuer: "Tür", fenster: "Fenster", wanne: "Wanne/Dusche", kamin: "Kamin/Schornstein", vorsprung: "Vorsprung/Vorsatzschale", aussparung: "Aussparung (Heizung)", nische: "Nische/Möbel" };
+  const OEFF_KURZ = (a) => OEFF[a].split(/[ /]/)[0];
+  const TIEF_ARTEN = ["kamin", "vorsprung", "aussparung"];
   function zahlCm(v) { if (v == null || v === "") return null; const n = parseFloat(String(v).replace(",", ".")); if (isNaN(n)) return null; return n < 10 ? Math.round(n * 100) : Math.round(n); }
   // „Breite 4,20 Höhe 2,50 Tür 80 von links 90 breit, Fenster 2,10 von links 1,20 breit Brüstung 90 Höhe 1,30“
   function wandVerstehen(text) {
-    const t = zahlenNormal(text); const X = "(\\d+(?:,\\d+)?)"; const out = { oeff: [] };
-    const teile = t.split(/(?<![a-zäöüß])(?=(?:türe|tür|fenster|badewanne|wanne|dusche|nische|schrank)(?![a-zäöüß]))/);
+    const t = zahlenNormal(text).replace(/(\d+(?:,\d+)?)\s*meter\s*(?:große[nr]?|tiefe[nr]?)?\s*(vorsprung|ecke)(?![a-zäöüß])/g, "$2 tiefe $1").replace(/(?<![a-zäöüß])(rechts|links)\s+(?:(?:ist|sind|noch|da|gibt es)\s+)*(?:(?:eine?|ein|1)\s+)?(ecke|vorsprung|kamin|schornstein|schacht|vorsatzschale|aussparung|nische)/g, "$2 $1"); const X = "(\\d+(?:,\\d+)?)"; const out = { oeff: [] };
+    const teile = t.split(/(?<![a-zäöüß])(?=(?:türe|tür|fenster|badewanne|wanne|dusche|nische|schrank|kamin|schornstein|vorsprung|vorsatzschale|vorsatz|schacht|pfeiler|ecke|aussparung|heizungsnische|heizkörpernische)(?![a-zäöüß]))/);
     for (const seg of teile) {
-      const art = /^tür/.test(seg) ? "tuer" : /^fenster/.test(seg) ? "fenster" : /^(badewanne|wanne|dusche)/.test(seg) ? "wanne" : /^(nische|schrank)/.test(seg) ? "nische" : null;
+      const art = /^tür/.test(seg) ? "tuer" : /^fenster/.test(seg) ? "fenster" : /^(badewanne|wanne|dusche)/.test(seg) ? "wanne" : /^(nische|schrank)/.test(seg) ? "nische" : /^(kamin|schornstein)/.test(seg) ? "kamin" : /^(vorsprung|vorsatz|schacht|pfeiler|ecke)/.test(seg) ? "vorsprung" : /^(aussparung|heizungsnische|heizkörpernische)/.test(seg) ? "aussparung" : null;
       const wert = (re) => { const m = seg.match(re); return m ? zahlCm(m[1]) : null; };
       if (!art) {
         const b = wert(new RegExp("(?:breite|breit|länge|lang)\\s*(?:ist|von|:)?\\s*" + X)) || wert(new RegExp(X + "\\s*(?:meter|m)?\\s*(?:breit|lang)")); if (b) out.b = b;
@@ -611,7 +613,10 @@
       const rechts = wert(new RegExp(X + "\\s*(?:meter|m|cm)?\\s*(?:von rechts|vom rechten|ab rechts)")); if (rechts != null) o.vonRechts = rechts;
       o.b = wert(new RegExp(X + "\\s*(?:meter|m|cm)?\\s*breit")) ?? wert(new RegExp("breite\\s*" + X));
       o.h = wert(new RegExp(X + "\\s*(?:meter|m|cm)?\\s*hoch")) ?? wert(new RegExp("höhe\\s*" + X));
-      o.br = wert(new RegExp("brüstung\\s*" + X)) ?? wert(new RegExp(X + "\\s*(?:meter|m|cm)?\\s*brüstung"));
+      o.br = wert(new RegExp("brüstung\\s*" + X)) ?? wert(new RegExp(X + "\\s*(?:meter|m|cm)?\\s*brüstung")) ?? wert(new RegExp("(?:unterkante|über dem boden|ab boden)\\s*" + X));
+      o.t = wert(new RegExp("(?:tiefe|steht|vorsprung von)\\s*(?:ist|von)?\\s*" + X)) ?? wert(new RegExp(X + "\\s*(?:meter|m|cm|zentimeter)?\\s*(?:tief(?!e)|vor(?![a-zäöüß])|raus|vorsprung)"));
+      if (o.x == null && !o.vonRechts && /(?<![a-zäöüß])(rechts|rechten)(?![a-zäöüß])/.test(seg)) o.rand = "r";
+      if (o.x == null && /(?<![a-zäöüß])(links|linken)(?![a-zäöüß])/.test(seg) && !/von links/.test(seg)) o.x = 0;
       out.oeff.push(o);
     }
     return out;
@@ -620,6 +625,9 @@
     if (o.art === "tuer") { o.b = o.b || 90; o.h = o.h || 201; o.br = 0; }
     else if (o.art === "fenster") { o.b = o.b || 120; o.h = o.h || 130; o.br = o.br ?? 90; }
     else if (o.art === "wanne") { o.b = o.b || 170; o.h = o.h || 60; o.br = 0; }
+    else if (o.art === "kamin") { o.b = o.b || 50; o.h = o.h || null; o.br = 0; o.t = o.t || 30; }
+    else if (o.art === "vorsprung") { o.b = o.b || 60; o.h = o.h || null; o.br = 0; o.t = o.t || 15; }
+    else if (o.art === "aussparung") { o.b = o.b || 100; o.h = o.h || 60; o.br = o.br ?? 15; o.t = o.t || 10; }
     else { o.b = o.b || 100; o.h = o.h || 200; o.br = o.br || 0; }
     return o;
   }
@@ -633,12 +641,20 @@
     g.strokeStyle = "#6c7177"; g.lineWidth = 3; g.strokeRect(L, T, R - L, U - T);
     g.strokeStyle = "rgba(0,0,0,.08)"; g.lineWidth = 1; for (let cm = 50; cm < B; cm += 50) { g.beginPath(); g.moveTo(X(cm), T); g.lineTo(X(cm), U); g.stroke(); }
     for (const o of w.oeff || []) {
-      const x1 = X(o.x || 0), x2 = X((o.x || 0) + o.b), y1 = Y((o.br || 0) + o.h), y2 = Y(o.br || 0);
+      const x1 = X(o.x || 0), x2 = X((o.x || 0) + o.b), y1 = Y((o.br || 0) + (o.h || Hh)), y2 = Y(o.br || 0);
       if (o.art === "tuer") { g.fillStyle = "#ffffff"; g.fillRect(x1, y1, x2 - x1, y2 - y1); g.strokeStyle = "#9aa0a6"; g.lineWidth = 6; g.strokeRect(x1, y1, x2 - x1, y2 - y1); g.fillStyle = "#9aa0a6"; g.beginPath(); g.arc(x2 - 26, Y(105), 7, 0, 7); g.fill(); }
       else if (o.art === "fenster") { g.fillStyle = "#cfe8ff"; g.fillRect(x1, y1, x2 - x1, y2 - y1); g.strokeStyle = "#ffffff"; g.lineWidth = 10; g.strokeRect(x1, y1, x2 - x1, y2 - y1); g.lineWidth = 6; g.beginPath(); g.moveTo((x1 + x2) / 2, y1); g.lineTo((x1 + x2) / 2, y2); g.stroke(); }
       else if (o.art === "wanne") { g.fillStyle = "#eef7ff"; g.fillRect(x1, y1, x2 - x1, y2 - y1); g.strokeStyle = "#7fb2d9"; g.lineWidth = 5; g.strokeRect(x1, y1, x2 - x1, y2 - y1); }
+      else if (o.art === "kamin" || o.art === "vorsprung") {
+        g.fillStyle = o.art === "kamin" ? "#cdbfae" : "#e6e8ea"; g.fillRect(x1, y1, x2 - x1, y2 - y1);
+        g.fillStyle = "rgba(0,0,0,.18)"; g.fillRect(x1, y1, 10, y2 - y1); g.fillStyle = "rgba(255,255,255,.55)"; g.fillRect(x2 - 10, y1, 10, y2 - y1);
+        if (o.art === "kamin") { g.save(); g.beginPath(); g.rect(x1, y1, x2 - x1, y2 - y1); g.clip(); g.strokeStyle = "rgba(140,60,40,.35)"; g.lineWidth = 3; for (let d = -Hh * sk; d < (x2 - x1) + Hh * sk; d += 26) { g.beginPath(); g.moveTo(x1 + d, y2); g.lineTo(x1 + d + (y2 - y1), y1); g.stroke(); } g.restore(); }
+        g.strokeStyle = o.art === "kamin" ? "#a0522d" : "#7d8389"; g.lineWidth = 4; g.strokeRect(x1, y1, x2 - x1, y2 - y1);
+      }
+      else if (o.art === "aussparung") { g.fillStyle = "#b4b9bf"; g.fillRect(x1, y1, x2 - x1, y2 - y1); g.strokeStyle = "rgba(0,0,0,.35)"; g.lineWidth = 8; g.strokeRect(x1 + 4, y1 + 4, x2 - x1 - 8, y2 - y1 - 8); }
       else { g.fillStyle = "rgba(120,120,120,.35)"; g.fillRect(x1, y1, x2 - x1, y2 - y1); }
-      g.fillStyle = "#333"; g.font = "700 22px Inter, Arial, sans-serif"; g.textAlign = "center"; g.fillText(`${OEFF[o.art]} ${o.b}`, (x1 + x2) / 2, Math.max(y1 + 30, T + 30));
+      g.fillStyle = o.art === "kamin" ? "#6b2e14" : "#333"; g.font = "700 22px Inter, Arial, sans-serif"; g.textAlign = "center"; g.fillText(`${OEFF_KURZ(o.art)} ${o.b}`, (x1 + x2) / 2, Math.max(y1 + 30, T + 30));
+      if (o.t && TIEF_ARTEN.includes(o.art)) { g.font = "600 19px Inter, Arial, sans-serif"; g.fillText(`${o.art === "aussparung" ? "↧" : "↥"} ${o.t} cm ${o.art === "aussparung" ? "tief" : "vor"}`, (x1 + x2) / 2, Math.max(y1 + 56, T + 56)); }
       g.fillStyle = "#ffd23c"; g.font = "700 20px Inter, Arial, sans-serif"; g.fillText(`${o.x || 0}`, (L + x1) / 2, U + 56); g.strokeStyle = "#ffd23c"; g.lineWidth = 2; g.beginPath(); g.moveTo(L, U + 36); g.lineTo(x1, U + 36); g.stroke();
     }
     g.fillStyle = "#ffd23c"; g.font = "800 28px Inter, Arial, sans-serif"; g.textAlign = "center"; g.fillText(`${mDE(B / 100)} m`, (L + R) / 2, T - 24);
@@ -651,16 +667,16 @@
     const w = alt ? JSON.parse(JSON.stringify(alt.wandDaten)) : { wand: String(Math.min(4, p.eintraege.filter((x) => x.raumId === raumId && x.wandDaten).length + 1)), b: null, hw: null, oeff: [] };
     const raumN = (p.raeume.find((r) => r.id === raumId) || {}).name || "";
     const ok = await dialog(`<p class="frage">📐 Wand-Skizze · ${esc(raumN)}</p>
-      <p class="muted" style="font-size:14px">Mit dem Laser messen und hier sprechen, z. B.: „Breite 4,20 Höhe 2,50, Tür 80 von links 90 breit, Fenster 2,10 von links 1,20 breit Brüstung 90“</p>
+      <p class="muted" style="font-size:14px">Mit dem Laser messen und hier sprechen, z. B.: „Breite 4,20 Höhe 2,50, Tür 80 von links 90 breit, Fenster 2,10 von links 1,20 breit Brüstung 90, Kamin 3 Meter von links 50 breit 30 tief“</p>
       <textarea class="wd-diktat" rows="3" style="width:100%" placeholder="Hier tippen → 🎤 der Tastatur → sprechen"></textarea><button class="btn sm" data-x="lesen" style="margin:6px 0 10px">✔ Übernehmen</button>
       <div class="wd-meldung"></div><div class="wd-form"></div>
       <div class="btns"><button class="btn volt" data-x="ok">Wand zeichnen → Schalter einsetzen</button><button class="btn" data-v="">Abbrechen</button></div>`, (dl, zu) => {
       const form = () => {
         $(".wd-form", dl).innerHTML = `<div class="grid2"><label>Wand Nr.<select data-w="wand">${["1", "2", "3", "4", "5", "6"].map((n) => `<option ${w.wand === n ? "selected" : ""}>${n}</option>`).join("")}</select></label><span></span><label>Breite (m)<input data-w="b" inputmode="decimal" value="${w.b ? mDE(w.b / 100) : ""}" placeholder="4,20"></label><label>Höhe (m)<input data-w="hw" inputmode="decimal" value="${w.hw ? mDE(w.hw / 100) : ""}" placeholder="2,50"></label></div>
-          ${w.oeff.map((o, i) => `<div class="wd-oe"><b>${OEFF[o.art]}</b><label>ab links (cm)<input data-o="${i}" data-k="x" inputmode="decimal" value="${o.x ?? ""}"></label><label>Breite<input data-o="${i}" data-k="b" inputmode="decimal" value="${o.b ?? ""}"></label><label>Höhe<input data-o="${i}" data-k="h" inputmode="decimal" value="${o.h ?? ""}"></label>${o.art === "fenster" ? `<label>Brüstung<input data-o="${i}" data-k="br" inputmode="decimal" value="${o.br ?? ""}"></label>` : ""}<button class="btn sm danger" data-del="${i}">✕</button></div>`).join("")}
+          ${w.oeff.map((o, i) => `<div class="wd-oe"><b>${OEFF_KURZ(o.art)}</b><label>ab links (cm)<input data-o="${i}" data-k="x" inputmode="decimal" value="${o.x ?? ""}"></label><label>Breite<input data-o="${i}" data-k="b" inputmode="decimal" value="${o.b ?? ""}"></label><label>Höhe<input data-o="${i}" data-k="h" inputmode="decimal" value="${o.h ?? ""}" placeholder="${["kamin", "vorsprung"].includes(o.art) ? "bis Decke" : ""}"></label>${o.art === "fenster" || o.art === "aussparung" ? `<label>${o.art === "fenster" ? "Brüstung" : "ab Boden"}<input data-o="${i}" data-k="br" inputmode="decimal" value="${o.br ?? ""}"></label>` : ""}${TIEF_ARTEN.includes(o.art) ? `<label>${o.art === "aussparung" ? "Tiefe" : "steht vor"}<input data-o="${i}" data-k="t" inputmode="decimal" value="${o.t ?? ""}"></label>` : ""}<button class="btn sm danger" data-del="${i}">✕</button></div>`).join("")}
           <div class="row" style="margin-top:8px">${Object.entries(OEFF).map(([k, t]) => `<button class="btn sm" data-neu="${k}">+ ${t}</button>`).join("")}</div>`;
         $$("[data-w]", dl).forEach((i) => (i.onchange = () => { w[i.dataset.w] = i.dataset.w === "wand" ? i.value : zahlCm(i.value); }));
-        $$("[data-o]", dl).forEach((i) => (i.onchange = () => { i.classList.toggle("fehlt", !i.value); w.oeff[+i.dataset.o][i.dataset.k] = zahlCm(i.value); if (i.dataset.k === "x" && w.oeff[+i.dataset.o][i.dataset.k] != null && w.oeff[+i.dataset.o].x < 10 && i.value.indexOf(",") < 0) w.oeff[+i.dataset.o].x = Math.round(parseFloat(i.value)); }));
+        $$("[data-o]", dl).forEach((i) => (i.onchange = () => { i.classList.toggle("fehlt", !i.value && i.dataset.k === "x"); w.oeff[+i.dataset.o][i.dataset.k] = zahlCm(i.value); if (i.dataset.k === "x" && w.oeff[+i.dataset.o][i.dataset.k] != null && w.oeff[+i.dataset.o].x < 10 && i.value.indexOf(",") < 0) w.oeff[+i.dataset.o].x = Math.round(parseFloat(i.value)); }));
         $$("[data-del]", dl).forEach((b) => (b.onclick = () => { w.oeff.splice(+b.dataset.del, 1); form(); }));
         $$("[data-neu]", dl).forEach((b) => (b.onclick = () => { w.oeff.push(wandStandard({ art: b.dataset.neu, x: null })); form(); }));
       };
@@ -668,7 +684,7 @@
       const meld = (html, ok) => { const m = $(".wd-meldung", dl); m.innerHTML = html ? `<div class="${ok ? "wd-ok" : "wd-fehler"}">${html}</div>` : ""; if (html) m.scrollIntoView({ block: "nearest", behavior: "smooth" }); };
       $('[data-x="lesen"]', dl).onclick = () => {
         const r = wandVerstehen($(".wd-diktat", dl).value); if (r.b) w.b = r.b; if (r.hw) w.hw = r.hw; if (r.wand) w.wand = r.wand;
-        r.oeff.forEach((o) => { if (o.vonRechts != null && w.b && o.b) o.x = w.b - o.vonRechts - o.b; w.oeff.push(wandStandard(o)); });
+        r.oeff.forEach((o) => { wandStandard(o); if (o.vonRechts != null && w.b && o.b) o.x = w.b - o.vonRechts - o.b; if (o.rand === "r" && w.b) o.x = w.b - o.b; delete o.rand; w.oeff.push(o); });
         $(".wd-diktat", dl).value = ""; form();
         const erk = [r.b && `Breite ${mDE(r.b / 100)} m`, r.hw && `Höhe ${mDE(r.hw / 100)} m`, ...r.oeff.map((o) => `${OEFF[o.art]}${o.x != null ? ` ${o.x} cm von links` : " ⚠️ Abstand von links fehlt"}${o.b ? `, ${o.b} breit` : ""}`)].filter(Boolean);
         meld(erk.length ? `✓ Verstanden: ${erk.join(" · ")}${r.oeff.some((o) => o.x == null) ? "<br>👉 Bitte den Abstand unten ins rot markierte Feld tippen." : ""}` : "Nichts erkannt – sag z. B. „Breite 4,20 Höhe 2,50“ oder tippe die Werte unten ein.", erk.length && !r.oeff.some((o) => o.x == null));
@@ -702,7 +718,7 @@
     const merken = () => { verlauf.push(JSON.stringify(plan)); if (verlauf.length > 40) verlauf.shift(); };
     return new Promise((fertig) => {
       const d = document.createElement("div"); d.className = "pe"; document.body.appendChild(d);
-      d.innerHTML = `<div class="pe-top"><button class="btn sm" data-a="abbr">Abbrechen</button><span class="pe-wand">Wand: ${["", "1", "2", "3", "4"].map((w) => `<button data-w="${w}">${w || "–"}</button>`).join("")}</span>${e.wandDaten ? `<button class="btn sm" data-a="wmass">📐 Maße/Tür</button>` : `<button class="btn sm" data-a="mess">📏 Wand vermessen</button>`}<button class="btn sm" data-a="zonen">🧭 Zonen</button><button class="btn sm" data-a="undo">↶</button><button class="btn sm volt" data-a="ok">✔ Fertig</button></div>
+      d.innerHTML = `<div class="pe-top"><button class="btn sm" data-a="abbr">Abbrechen</button><span class="pe-wand">Wand: ${["", "1", "2", "3", "4", "5", "6"].map((w) => `<button data-w="${w}">${w || "–"}</button>`).join("")}</span>${e.wandDaten ? `<button class="btn sm" data-a="wmass">📐 Maße/Tür</button>` : `<button class="btn sm" data-a="mess">📏 Wand vermessen</button>`}<button class="btn sm" data-a="zonen">🧭 Zonen</button><button class="btn sm" data-a="undo">↶</button><button class="btn sm volt" data-a="ok">✔ Fertig</button></div>
         <div class="pe-hilfe">1. Symbol unten wählen → 2. auf die ${e.wandDaten ? "Wand" : "Foto-Stelle"} tippen → 3. mit Finger/Stift verschieben. Antippen = Höhe, Licht-Gruppe, löschen.</div>
         <div class="pe-mitte"><div class="pe-buehne"><div class="pe-wrap"><img src="${url}" alt=""><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"></svg></div></div>
           <div class="pe-zoom"><button data-z="1.4" title="Vergrößern">🔍＋</button><button data-z="0.714" title="Verkleinern">🔍−</button><button data-a="hand" title="Wand verschieben">✋</button><button data-a="symgr" title="Symbolgröße">⚪ ${(SYM_GR[einst().symGr] || SYM_GR.k)[1]}</button></div>
@@ -787,6 +803,8 @@
         }
         merken(); const m = { id: uid(), t: werkzeug, x, y, h: (SYMK[werkzeug] || [])[6] || "" };
         if (e.wandDaten && m.h) m.y = yAusCm(plan, +m.h);
+        const kam = e.wandDaten && (e.wandDaten.oeff || []).find((o) => { const lg = lage(plan, m); return o.art === "kamin" && lg.links != null && lg.links >= o.x - 10 && lg.links <= o.x + o.b + 10; });
+        if (kam) setTimeout(() => toast("⚠️ Kamin/Schornstein: dort nicht schlitzen, bohren oder Dosen setzen – Leitung daneben führen"), 1600);
         if (AUTO_T.includes(m.t)) { m.g = hauptGruppe(); const n = raumMarks().filter((x) => x.g === m.g && SCHALT_T.includes(x.t)).length + (SCHALT_T.includes(m.t) ? 1 : 0); if (SCHALT_T.includes(m.t)) toast(`💡 Licht ${m.g}: ${n} Schalter → ${schaltungVon(n).art}`); }
         plan.marks.push(m); sel = m.id; drag = m; zeichne();
       });
