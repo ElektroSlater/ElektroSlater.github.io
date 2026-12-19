@@ -72,7 +72,7 @@
       (d.frei || []).forEach((f) => { const x = r.frei.find((y) => y.text === f.text); if (x) x.menge += f.menge; else r.frei.push({ ...f }); });
       (d.notiz || []).forEach((t) => r.notiz.push(t));
       if (e.fotoId) r.fotos.push(e.planFotoId || e.fotoId);
-      if (e.plan) for (const m of e.plan.marks || []) if (!istOe(m.t)) r.plan[m.t] = (r.plan[m.t] || 0) + 1;
+      if (e.plan) for (const m of e.plan.marks || []) if (!istOe(m.t) && !istMb(m.t)) r.plan[m.t] = (r.plan[m.t] || 0) + 1;
     }
     return r;
   }
@@ -277,7 +277,7 @@
         <div class="card"><h3>📝 Allgemeine Notiz</h3><textarea class="pnotiz" rows="2" style="width:100%" placeholder="Zählerschrank, Netzform, Wünsche, Termin …">${esc(p.notiz)}</textarea></div>
         <div class="card"><button class="btn sm danger" data-a="del">Aufmaß löschen</button></div>`;
       $$(".unten").forEach((x) => x.remove());
-      document.body.insertAdjacentHTML("beforeend", `<div class="unten">${raum ? `<button class="btn" data-a="wandneu">📐 Wand</button><label class="btn"><span>📷 Foto</span><input type="file" accept="image/*" capture="environment" hidden data-a="foto"></label><label class="btn"><span>🖼 Aus Fotos</span><input type="file" accept="image/*" multiple hidden data-a="galerie"></label>` : ""}<a class="btn ${sch.jetzt === 3 ? "volt puls" : ""}" href="#pruefen/${p.id}">✅ Rundgang prüfen</a></div>`);
+      document.body.insertAdjacentHTML("beforeend", `<div class="unten">${raum ? `<button class="btn" data-a="wandneu">📐 Wand</button><button class="btn" data-a="deckeneu">💡 Decke</button><label class="btn"><span>📷 Foto</span><input type="file" accept="image/*" capture="environment" hidden data-a="foto"></label><label class="btn"><span>🖼 Aus Fotos</span><input type="file" accept="image/*" multiple hidden data-a="galerie"></label>` : ""}<a class="btn ${sch.jetzt === 3 ? "volt puls" : ""}" href="#pruefen/${p.id}">✅ Rundgang prüfen</a></div>`);
       // Ereignisse
       $$("[data-r]", el).forEach((b) => (b.onclick = () => { aktRaum = b.dataset.r; speichern(); zeichne(); const r = p.raeume.find((x) => x.id === aktRaum); sag(r.name); }));
       $$('[data-a="raum"]', el).forEach((b) => (b.onclick = async () => { const r = await raumWaehlen(p); if (r) { aktRaum = r.id; await speichern(); zeichne(); sag(`Jetzt ${r.name}`); } }));
@@ -292,7 +292,8 @@
         for (const file of dateien) { const blob = await verkleinern(file); const fid = uid(); await DB.fotoPut({ id: fid, projektId: p.id, blob }); p.eintraege.push({ id: uid(), zeit: Date.now(), raumId: aktRaum, text: "📷 Foto", fotoId: fid, d: {} }); }
         await speichern(); const r = p.raeume.find((x) => x.id === aktRaum); toast(`📷 ${dateien.length > 1 ? dateien.length + " Fotos" : "Foto"} → ${r.name}`); sag(`${dateien.length > 1 ? dateien.length + " Fotos" : "Foto"} ${r.name}`); zeichne();
       };
-      const wn = $('.unten [data-a="wandneu"]'); if (wn) wn.onclick = async () => { const e = await wandDialog(p, aktRaum); if (!e) return; await speichern(); let r = await planEditor(p, e); while (r === "neu") r = await planEditor(p, e); await speichern(); zeichne(); };
+      const dn = $('.unten [data-a="deckeneu"]'); if (dn) dn.onclick = async () => { const alt = p.eintraege.find((x) => x.raumId === aktRaum && x.deckeDaten); const e = alt || (await deckeDialog(p, aktRaum)); if (!e) return; await speichern(); await editorSchleife(p, e); await speichern(); zeichne(); };
+      const wn = $('.unten [data-a="wandneu"]'); if (wn) wn.onclick = async () => { const e = await wandDialog(p, aktRaum); if (!e) return; await speichern(); await editorSchleife(p, e); await speichern(); zeichne(); };
       if (!raum) return;
       const ta = $(".diktat", el);
       $('[data-a="ok"]', el).onclick = async () => { const mb2 = $('[data-a="mic"]', el); if (mb2 && mb2._sr) { try { mb2._sr.abort(); } catch (e) { /* egal */ } mb2._sr = null; mb2.classList.remove("an"); } ta.blur(); const t = ta.value.trim(); if (!t) { ta.focus(); return toast("Erst ins Feld tippen und sprechen 🎤"); } if (await verarbeiten(p, t)) { ta.value = ""; await speichern(); zeichne(); } };
@@ -389,7 +390,7 @@
     const raum = p.raeume.find((r) => r.id === e.raumId);
     const v = await dialog(`<p class="frage">${uhr(e.zeit)} · ${esc(raum ? raum.name : "")}</p>${e.fotoId ? `<img class="bigimg" data-gross>${e.plan ? `<p class="muted">${planText(e)}</p>` : ""}` : `<p>„${esc(e.text)}“</p><p class="muted">${esc(deltaText(e.d || {}))}</p>`}
       <div class="btns">${e.fotoId ? `<button class="btn volt" data-v="zeichnen">✏️ ${e.plan ? "Einzeichnung bearbeiten" : "Steckdosen & Schalter einzeichnen"}</button>` : ""}<button class="btn ${e.fotoId ? "" : "volt"}" data-v="schieb">↪︎ In anderen Raum verschieben</button><button class="btn danger" data-v="del">🗑 Löschen</button><button class="btn" data-v="">Schließen</button></div>`, async (dl) => { const i = $("[data-gross]", dl); if (i) i.src = await fotoURL(e.planFotoId || e.fotoId); });
-    if (v === "zeichnen") { let r = await planEditor(p, e); while (r === "neu") r = await planEditor(p, e); return true; }
+    if (v === "zeichnen") { await editorSchleife(p, e); return true; }
     if (v === "schieb") { const r = await raumWaehlen(p, "Verschieben nach …"); if (!r) return false; e.raumId = r.id; toast(`↪︎ nach ${r.name} verschoben`); return true; }
     if (v === "del") { p.eintraege = p.eintraege.filter((x) => x.id !== eid); if (e.fotoId) await DB.fotoDel(e.fotoId); if (e.planFotoId) await DB.fotoDel(e.planFotoId); toast("Gelöscht"); return true; }
     return false;
@@ -408,29 +409,122 @@
     ["schs", "SS", "Serienschalter", "#2f6fdb", "#fff", "Schalter", "105"], ["taster", "T", "Taster", "#2f6fdb", "#fff", "Schalter", "105"], ["dimmer", "D", "Dimmer", "#2f6fdb", "#fff", "Schalter", "105"],
     ["rs", "RS", "Rollladen-/Jalousieschalter", "#2f6fdb", "#fff", "Schalter", "105"], ["knx", "KNX", "Smart-/KNX-Taster", "#2f6fdb", "#fff", "Schalter", "105"], ["kontroll", "KS", "Schalter m. Kontroll-L.", "#2f6fdb", "#fff", "Schalter", "105"],
     ["auslass", "L", "Decken-Auslass", "#ffffff", "#111", "Licht", ""], ["wandl", "WL", "Wandleuchte", "#ffffff", "#111", "Licht", "200"], ["spot", "•", "Einbauspot", "#ffffff", "#111", "Licht", ""],
-    ["ledleiste", "LED", "LED-Leiste", "#ffffff", "#111", "Licht", ""], ["aussenl", "AL", "Außenleuchte", "#ffffff", "#111", "Licht", "200"], ["bwm", "BM", "Bewegungsmelder", "#9b59b6", "#fff", "Licht", "220"], ["praes", "PM", "Präsenzmelder (Decke)", "#9b59b6", "#fff", "Licht", ""],
+    ["ledleiste", "LED", "LED-Leiste", "#ffffff", "#111", "Licht", ""], ["aussenl", "AL", "Außenleuchte", "#ffffff", "#111", "Licht", "200"], ["bwm", "BM", "Bewegungsmelder", "#9b59b6", "#fff", "Licht", "220"], ["praes", "PM", "Präsenzmelder (Decke)", "#9b59b6", "#fff", "Licht", ""], ["pendel", "P", "Pendelleuchte", "#ffffff", "#111", "Licht", ""],
     ["lan", "LAN", "Netzwerkdose", "#1f9d55", "#fff", "Daten & TV", "30"], ["tv", "TV", "TV/Antenne", "#1f9d55", "#fff", "Daten & TV", "30"], ["sat", "SAT", "SAT-Dose", "#1f9d55", "#fff", "Daten & TV", "30"],
     ["tae", "TAE", "Telefon (TAE)", "#1f9d55", "#fff", "Daten & TV", "30"], ["wlan", "AP", "WLAN-Access-Point", "#1f9d55", "#fff", "Daten & TV", ""], ["lsp", "LS", "Lautsprecher", "#1f9d55", "#fff", "Daten & TV", ""], ["leer", "LD", "Leerdose / Leerrohr", "#1f9d55", "#fff", "Daten & TV", "30"],
     ["herd", "H", "Herd 400 V", "#ff6b4a", "#fff", "Geräte", "30"], ["backofen", "BO", "Backofen", "#ff6b4a", "#fff", "Geräte", "30"], ["spuel", "GS", "Spülmaschine", "#ff6b4a", "#fff", "Geräte", "30"],
     ["dunst", "DA", "Dunstabzug", "#ff6b4a", "#fff", "Geräte", "210"], ["kuehl", "KÜ", "Kühlschrank", "#ff6b4a", "#fff", "Geräte", "30"], ["wm", "WM", "Waschmaschine", "#ff6b4a", "#fff", "Geräte", "30"], ["tr", "TR", "Trockner", "#ff6b4a", "#fff", "Geräte", "30"],
     ["dlh", "DLH", "Durchlauferhitzer", "#ff6b4a", "#fff", "Geräte", ""], ["klima", "KL", "Klimagerät", "#ff6b4a", "#fff", "Geräte", "220"], ["lueft", "LÜ", "Lüfter", "#ff6b4a", "#fff", "Geräte", ""], ["wallbox", "WB", "Wallbox", "#ff6b4a", "#fff", "Geräte", "120"],
-    ["rollo", "R", "Rollladen-/Jalousiemotor", "#8e8e8e", "#fff", "Fenster & Sonst.", ""], ["thermo", "TH", "Thermostat / Raumregler", "#8e8e8e", "#fff", "Fenster & Sonst.", "150"], ["klingel", "KT", "Klingeltaster", "#8e8e8e", "#fff", "Fenster & Sonst.", "130"],
-    ["sprech", "SP", "Sprechanlage", "#8e8e8e", "#fff", "Fenster & Sonst.", "150"], ["gong", "G", "Gong", "#8e8e8e", "#fff", "Fenster & Sonst.", ""], ["abzw", "AD", "Abzweigdose", "#8e8e8e", "#fff", "Fenster & Sonst.", "30"], ["uv", "UV", "Unterverteiler", "#8e8e8e", "#fff", "Fenster & Sonst.", "160"],
+    ["rollo", "R", "Rollladen-/Jalousiemotor", "#8e8e8e", "#fff", "Sonstiges", ""], ["thermo", "TH", "Thermostat / Raumregler", "#8e8e8e", "#fff", "Sonstiges", "150"], ["klingel", "KT", "Klingeltaster", "#8e8e8e", "#fff", "Sonstiges", "130"],
+    ["sprech", "SP", "Sprechanlage", "#8e8e8e", "#fff", "Sonstiges", "150"], ["gong", "G", "Gong", "#8e8e8e", "#fff", "Sonstiges", ""], ["abzw", "AD", "Abzweigdose", "#8e8e8e", "#fff", "Sonstiges", "30"], ["uv", "UV", "Unterverteiler", "#8e8e8e", "#fff", "Sonstiges", "160"],
     ["rauch", "RM", "Rauchmelder", "#c0392b", "#fff", "Sicherheit", ""], ["kamera", "CAM", "Kamera", "#c0392b", "#fff", "Sicherheit", ""], ["alarm", "AM", "Alarm-Melder", "#c0392b", "#fff", "Sicherheit", ""], ["fenstk", "FK", "Fensterkontakt", "#c0392b", "#fff", "Sicherheit", ""],
   ];
-  const SYM_GRUPPEN = [...new Set(SYM.map((x) => x[5]))];
+  // Deckenansicht: Möbel, Tür und Fenster von oben – nur zur Orientierung, werden nicht gezählt
+  const MB_GRUPPE = "🛋 Möbel & Tür";
+  SYM.push(["mb_esstisch", "", "Esstisch", "#c8a46e", "#111", MB_GRUPPE, ""], ["mb_couchtisch", "", "Couchtisch", "#c8a46e", "#111", MB_GRUPPE, ""], ["mb_sofa", "", "Sofa", "#8fa3b8", "#111", MB_GRUPPE, ""], ["mb_bett", "", "Bett", "#dfe6ee", "#111", MB_GRUPPE, ""],
+    ["mb_kueche", "", "Küchenzeile / Insel", "#e8e8e8", "#111", MB_GRUPPE, ""], ["mb_schreib", "", "Schreibtisch", "#c8a46e", "#111", MB_GRUPPE, ""], ["mb_tuer", "", "Tür (von oben)", "#ffffff", "#111", MB_GRUPPE, ""], ["mb_fenster", "", "Fenster (von oben)", "#cfe8ff", "#111", MB_GRUPPE, ""]);
+  const istMb = (t) => String(t).startsWith("mb_");
+  const SYM_GRUPPEN = [...new Set(SYM.map((x) => x[5]))].filter((g) => g !== MB_GRUPPE);
+  const DECKE_GRUPPEN = ["Licht", MB_GRUPPE, "Sicherheit", "Daten & TV"];
   const SYMK = Object.fromEntries(SYM.map((x) => [x[0], x]));
   const istOe = (t) => String(t).startsWith("oe_");
   const OE_DEF = { oe_tuer: { b: 90, hh: 201, br: 0 }, oe_tuer100: { b: 100, hh: 201, br: 0 }, oe_tuer2: { b: 180, hh: 201, br: 0 }, oe_balkon: { b: 100, hh: 220, br: 0 }, oe_fenster: { b: 120, hh: 130, br: 90 }, oe_fenster2: { b: 200, hh: 130, br: 90 } };
   const istFenster = (t) => t === "oe_fenster" || t === "oe_fenster2";
   const HOEHEN = [["", "–"], ["30", "30 cm"], ["105", "105 (Schalter)"], ["115", "115 (Küche)"], ["120", "120"], ["130", "130"], ["150", "150"], ["160", "160"], ["200", "200"], ["210", "210"], ["220", "220"]];
-  const planText = (e) => { const z = {}; (e.plan.marks || []).filter((m) => !istOe(m.t)).forEach((m) => (z[m.t] = (z[m.t] || 0) + 1)); return (e.wand ? `Wand ${e.wand}${e.plan.b ? ` (${mDE(e.plan.b)} × ${mDE(e.plan.hw || "?")} m)` : ""}: ` : "") + Object.entries(z).map(([t, n]) => `${n}× ${SYMK[t] ? SYMK[t][2] : t}`).join(", "); };
-  const planDetail = (e) => (e.plan.marks || []).map((m) => `${SYMK[m.t] ? SYMK[m.t][2] : m.t}${m.links != null ? ` ${m.links} cm v. links` : ""}${m.h ? `, ${m.h} cm hoch` : ""}`).join("; ");
-  const SYM_GR = { k: [0.5, "klein"], m: [0.72, "mittel"], g: [1, "groß"] };
+  const planText = (e) => { const z = {}; (e.plan.marks || []).filter((m) => !istOe(m.t) && !istMb(m.t)).forEach((m) => (z[m.t] = (z[m.t] || 0) + 1)); return (e.deckeDaten ? "Decke: " : "") + (e.wand ? `Wand ${e.wand}${e.plan.b ? ` (${mDE(e.plan.b)} × ${mDE(e.plan.hw || "?")} m)` : ""}: ` : "") + Object.entries(z).map(([t, n]) => `${n}× ${SYMK[t] ? SYMK[t][2] : t}`).join(", "); };
+  const planDetail = (e) => (e.plan.marks || []).filter((m) => !istMb(m.t)).map((m) => `${SYMK[m.t] ? SYMK[m.t][2] : m.t}${m.name ? ` „${m.name}“` : ""}${m.links != null ? ` ${m.links} cm v. ${e.deckeDaten ? "Wand 4" : "links"}` : ""}${e.deckeDaten && m.hBer != null ? `, ${m.hBer} cm v. Wand 1` : ""}${m.h ? `, ${m.h} cm hoch` : ""}`).join("; ");
+  const SYM_GR = { k: [0.42, "klein"], m: [0.6, "mittel"], g: [0.85, "groß"] };
   const symR = (W) => W * 0.028 * (SYM_GR[einst().symGr] || SYM_GR.k)[0];
-  function symSvg(m, W, H, sel) {
-    const s = SYMK[m.t] || ["", "?", "", "#ccc", "#111"]; const x = m.x * W, y = m.y * H, r = symR(W);
-    return `<g data-m="${m.id}" transform="translate(${x},${y})"><circle r="${Math.max(r * 1.9, W * 0.035)}" fill="transparent"/>${sel ? `<circle r="${r * 1.45}" fill="none" stroke="#fff" stroke-width="${r * 0.18}" stroke-dasharray="${r * 0.4}"/>` : ""}<circle r="${r}" fill="${s[3]}" stroke="#111" stroke-width="${r * 0.14}"/><text y="${r * 0.36}" text-anchor="middle" font-size="${r * (s[1].length > 2 ? 0.7 : 0.95)}" font-weight="800" fill="${s[4]}" font-family="Inter, Arial, sans-serif">${esc(s[1])}</text>${m.g ? `<circle cx="${r * 0.95}" cy="${-r * 0.95}" r="${r * 0.55}" fill="${GRUPPE_FARBE[m.g]}" stroke="#111" stroke-width="${r * 0.1}"/><text x="${r * 0.95}" y="${-r * 0.72}" text-anchor="middle" font-size="${r * 0.65}" font-weight="900" fill="#111" font-family="Inter, Arial, sans-serif">${m.g}</text>` : ""}${m.h ? `<rect x="${-r * 1.3}" y="${r * 1.15}" width="${r * 2.6}" height="${r * 0.95}" rx="${r * 0.2}" fill="#111"/><text y="${r * 1.85}" text-anchor="middle" font-size="${r * 0.7}" font-weight="700" fill="#fff" font-family="Inter, Arial, sans-serif">${m.h} cm</text>` : ""}</g>`;
+  // ---------- Symbole wie echte Dosen/Schalter (Frontansicht). Einheit: 1 = halbe Rahmenbreite ----------
+  // Teile: ["p", Pfad, Füllung, Linie, Linienbreite] · ["t", Text, Farbe, Größe, y]
+  const _kr = (cx, cy, r) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+  const _re = (x, y, w, h, rr = 0) => (rr ? `M${x + rr} ${y}h${w - 2 * rr}a${rr} ${rr} 0 0 1 ${rr} ${rr}v${h - 2 * rr}a${rr} ${rr} 0 0 1 ${-rr} ${rr}h${-(w - 2 * rr)}a${rr} ${rr} 0 0 1 ${-rr} ${-rr}v${-(h - 2 * rr)}a${rr} ${rr} 0 0 1 ${rr} ${-rr}Z` : `M${x} ${y}h${w}v${h}h${-w}Z`);
+  const RAHMEN = "#f5f5f2", EINS = "#e4e4de", RAND = "#8f8f88", LOCH = "#1d1d1d";
+  const _schuko = (cx, f = 1) => [["p", _kr(cx, 0, 0.7 * f), EINS, RAND, 0.06], ["p", _kr(cx - 0.29 * f, 0, 0.11 * f) + _kr(cx + 0.29 * f, 0, 0.11 * f), LOCH], ["p", _re(cx - 0.13 * f, -0.7 * f, 0.26 * f, 0.13 * f) + _re(cx - 0.13 * f, 0.57 * f, 0.26 * f, 0.13 * f), "#9b9b94"]];
+  const _wippe = (cx, w = 1.24) => [["p", _re(cx - w / 2, -0.74, w, 1.48, 0.1), "#ffffff", RAND, 0.06]];
+  const _pfeilHoch = (cx, cy, s) => `M${cx} ${cy - s}L${cx + s} ${cy + s * 0.6}L${cx - s} ${cy + s * 0.6}Z`;
+  const _pfeilRunter = (cx, cy, s) => `M${cx} ${cy + s}L${cx + s} ${cy - s * 0.6}L${cx - s} ${cy - s * 0.6}Z`;
+  const _txt = (t, c = "#333", g = 0.55, y = 0.2) => ["t", t, c, g, y];
+  // [Rahmen-Fächer (1 = einfach), Teile, ohne Rahmen?]
+  const GLYPH = {
+    sd1: [1, _schuko(0)], sd2: [2, [..._schuko(-1), ..._schuko(1)]], sd3: [3, [..._schuko(-2), ..._schuko(0), ..._schuko(2)]],
+    sdarb: [2, [..._schuko(-1), ..._schuko(1)]],
+    sdusb: [2, [..._schuko(-1), ["p", _re(0.45, -0.6, 1.1, 1.2, 0.1), EINS, RAND, 0.06], ["p", _re(0.7, -0.38, 0.6, 0.2) + _re(0.7, 0.18, 0.6, 0.2), LOCH]]],
+    sdklapp: [1, [..._schuko(0, 0.85), ["p", _re(-0.82, -0.92, 1.64, 0.3, 0.08), "#d0d0ca", RAND, 0.05]]],
+    sdaus: [1, [["p", _re(-0.9, -0.9, 1.8, 1.8, 0.2), "#7d8389"], ..._schuko(0, 0.78), ["p", _re(-0.82, -0.94, 1.64, 0.32, 0.08), "#9aa1a8", "#5b6066", 0.05]]],
+    sdcee: [1, [["p", _kr(0, 0, 0.82), "#d63b2f", "#7a1d16", 0.07], ["p", [[0, -0.45], [0.43, -0.14], [0.27, 0.37], [-0.27, 0.37], [-0.43, -0.14]].map(([x, y]) => _kr(x, y, 0.1)).join("") + _kr(0, 0.02, 0.13), LOCH]]],
+    sch1: [1, _wippe(0)],
+    schw: [1, [..._wippe(0), ["p", _pfeilHoch(0, -0.3, 0.2) + _pfeilRunter(0, 0.3, 0.2), "#7a7a74"]]],
+    schk: [1, [..._wippe(0), ["p", "M-0.28 -0.28L0.28 0.28M0.28 -0.28L-0.28 0.28", "none", "#7a7a74", 0.12]]],
+    schs: [1, [["p", _re(-0.64, -0.74, 0.62, 1.48, 0.08) + _re(0.02, -0.74, 0.62, 1.48, 0.08), "#ffffff", RAND, 0.06]]],
+    taster: [1, [..._wippe(0), ["p", _kr(0, 0, 0.2), "none", "#4a90d9", 0.09]]],
+    kontroll: [1, [..._wippe(0), ["p", _re(-0.14, -0.6, 0.28, 0.16, 0.05), "#ff8a1e"]]],
+    dimmer: [1, [["p", _kr(0, 0, 0.62), "#ffffff", RAND, 0.07], ["p", "M0 -0.55L0 -0.25", "none", "#555", 0.1]]],
+    rs: [1, [["p", _re(-0.64, -0.74, 0.62, 1.48, 0.08) + _re(0.02, -0.74, 0.62, 1.48, 0.08), "#ffffff", RAND, 0.06], ["p", _pfeilHoch(-0.33, 0, 0.17) + _pfeilRunter(0.33, 0, 0.17), "#555"]]],
+    knx: [1, [["p", [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => _re(a * 0.36 - 0.3, b * 0.36 - 0.3, 0.6, 0.6, 0.06)).join(""), "#ffffff", RAND, 0.05], ["p", [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => _kr(a * 0.36, b * 0.36, 0.06)).join(""), "#4a90d9"]]],
+    auslass: [1, [["p", "M-0.42 0.38C-0.75 0.1 -0.72 -0.78 0 -0.8C0.72 -0.78 0.75 0.1 0.42 0.38Z", "#fff3b0", "#333", 0.07], ["p", _re(-0.32, 0.4, 0.64, 0.38, 0.06), "#9b9b94", "#333", 0.06]], true],
+    spot: [1, [["p", _kr(0, 0, 0.72), "#c9c9c3", "#555", 0.07], ["p", _kr(0, 0, 0.42), "#fff6b8", "#888", 0.05]], true],
+    wandl: [1, [["p", _re(-0.25, -0.9, 0.5, 1.8, 0.1), "#c9c9c3", "#555", 0.06], ["p", "M-0.85 -0.1L-0.25 -0.75L-0.25 0.55L-0.85 0.1Z M0.85 -0.1L0.25 -0.75L0.25 0.55L0.85 0.1Z", "#fff3b0", "#333", 0.06]], true],
+    ledleiste: [1, [["p", _re(-1, -0.18, 2, 0.36, 0.1), "#fff3b0", "#333", 0.07], ["p", [-0.7, -0.35, 0, 0.35, 0.7].map((x) => _kr(x, 0, 0.07)).join(""), "#e0a800"]], true],
+    aussenl: [1, [["p", "M-0.45 -0.6L0.45 -0.6L0.55 0.6L-0.55 0.6Z", "#fff3b0", "#222", 0.12], ["p", "M-0.6 -0.6L0.6 -0.6L0 -0.95Z", "#333"]], true],
+    bwm: [1, [["p", _re(-0.8, -0.8, 1.6, 1.6, 0.2), RAHMEN, RAND, 0.06], ["p", "M-0.5 0.25A0.5 0.5 0 0 1 0.5 0.25Z", "#ece2ff", "#9b59b6", 0.07], ["p", _kr(-0.2, 0.05, 0.06) + _kr(0, -0.05, 0.06) + _kr(0.2, 0.05, 0.06), "#9b59b6"]], true],
+    praes: [1, [["p", _kr(0, 0, 0.8), RAHMEN, "#9b59b6", 0.08], ["p", _kr(0, 0, 0.36), "#ece2ff", "#9b59b6", 0.06], ["p", _kr(0, 0, 0.1), "#9b59b6"]], true],
+    lan: [1, [["p", _re(-0.55, -0.42, 1.1, 0.84, 0.06), LOCH], ["p", _re(-0.2, 0.42, 0.4, 0.12), LOCH], ["p", _re(-0.4, -0.3, 0.8, 0.1), "#c9a227"]]],
+    tv: [1, [["p", _kr(0, -0.38, 0.27) + _kr(0, 0.38, 0.27), EINS, RAND, 0.07], ["p", _kr(0, -0.38, 0.07) + _kr(0, 0.38, 0.07), LOCH]]],
+    sat: [1, [["p", _kr(0, -0.5, 0.22) + _kr(0, 0, 0.22) + _kr(0, 0.5, 0.22), EINS, RAND, 0.06], ["p", _kr(0, -0.5, 0.06) + _kr(0, 0, 0.06) + _kr(0, 0.5, 0.06), LOCH]]],
+    tae: [1, [["p", _re(-0.55, -0.32, 0.45, 0.7, 0.05) + _re(0.1, -0.32, 0.45, 0.7, 0.05), LOCH], _txt("TAE", "#666", 0.26, 0.7)]],
+    wlan: [1, [["p", _kr(0, 0, 0.82), "#ffffff", "#1f9d55", 0.07], ["p", "M-0.42 -0.05A0.6 0.6 0 0 1 0.42 -0.05M-0.25 0.12A0.36 0.36 0 0 1 0.25 0.12", "none", "#1f9d55", 0.09], ["p", _kr(0, 0.32, 0.08), "#1f9d55"]], true],
+    lsp: [1, [["p", _kr(0, 0, 0.82), "#e9e9e4", "#555", 0.07], ["p", _kr(0, 0, 0.55) + _kr(0, 0, 0.3), "none", "#888", 0.05], ["p", _kr(0, 0, 0.1), "#555"]], true],
+    leer: [1, [["p", _re(-0.6, -0.6, 1.2, 1.2, 0.1), EINS, RAND, 0.06]]],
+    rauch: [1, [["p", _kr(0, 0, 0.85), "#ffffff", "#c0392b", 0.08], ["p", _kr(0, 0, 0.55), "none", "#bbb", 0.05], ["p", _kr(0.3, -0.3, 0.09), "#e53935"]], true],
+    kamera: [1, [["p", "M-0.75 -0.1A0.75 0.75 0 0 0 0.75 -0.1Z", "#ffffff", "#333", 0.07], ["p", _re(-0.85, -0.3, 1.7, 0.22, 0.05), "#ddd", "#333", 0.06], ["p", _kr(0, 0.18, 0.2), "#222"]], true],
+    // Deckenansicht: Möbel & Tür nur zur Orientierung (werden nicht gezählt)
+    mb_esstisch: [2.2, [["p", [[-1.3, -1.25], [0, -1.25], [1.3, -1.25], [-1.3, 1.25], [0, 1.25], [1.3, 1.25]].map(([x, y]) => _kr(x, y, 0.32)).join(""), "#d9c7a8", "#7a5c33", 0.07], ["p", _re(-1.9, -0.85, 3.8, 1.7, 0.15), "#c8a46e", "#7a5c33", 0.1], _txt("Esstisch", "#6b5232", 0.3, 0.68)], true],
+    mb_couchtisch: [1.4, [["p", _re(-1.3, -0.7, 2.6, 1.4, 0.15), "#c8a46e", "#7a5c33", 0.1], _txt("Tisch", "#3d2b12", 0.4, 0.14)], true],
+    mb_sofa: [2.4, [["p", _re(-2.3, -1, 4.6, 2, 0.3), "#8fa3b8", "#45566a", 0.1], ["p", _re(-1.9, -0.45, 3.8, 1.25, 0.15), "#b5c4d4"], _txt("Sofa", "#1e2a36", 0.45, 0.35)], true],
+    mb_bett: [1.8, [["p", _re(-1.7, -2.1, 3.4, 4.2, 0.2), "#dfe6ee", "#5a6672", 0.1], ["p", _re(-1.45, -1.9, 1.3, 0.7, 0.15) + _re(0.15, -1.9, 1.3, 0.7, 0.15), "#ffffff", "#8a96a2", 0.06], _txt("Bett", "#2a333c", 0.5, 0.6)], true],
+    mb_kueche: [2.6, [["p", _re(-2.5, -0.75, 5, 1.5, 0.08), "#e8e8e8", "#555", 0.1], ["p", _kr(-1.4, 0, 0.32) + _kr(-0.6, 0, 0.32), "none", "#555", 0.07], ["p", _re(0.6, -0.45, 1.3, 0.9, 0.12), "#cfd8dc", "#555", 0.06], _txt("Küche", "#333", 0.38, 0.55)], true],
+    mb_schreib: [1.7, [["p", _re(-1.6, -0.8, 3.2, 1.6, 0.1), "#c8a46e", "#7a5c33", 0.1], ["p", _kr(0, 1.25, 0.38), "#8fa3b8", "#45566a", 0.06], _txt("Schreibt.", "#3d2b12", 0.36, 0.12)], true],
+    mb_tuer: [1.1, [["p", "M-1 0.95L-1 -1.05", "none", "#333", 0.16], ["p", "M-1 -1.05A2 2 0 0 1 1 0.95", "none", "#888", 0.06], ["p", "M-1.1 0.95L1.1 0.95", "none", "#333", 0.2], _txt("Tür", "#333", 0.42, 0.55)], true],
+    mb_fenster: [1.3, [["p", _re(-1.2, -0.22, 2.4, 0.44), "#cfe8ff", "#3b7dbf", 0.08], ["p", "M0 -0.22L0 0.22", "none", "#3b7dbf", 0.06], _txt("Fenster", "#1d4f80", 0.36, 0.75)], true],
+    pendel: [1, [["p", "M0 -0.95L0 -0.45", "none", "#333", 0.07], ["p", "M-0.7 0.3L-0.25 -0.45L0.25 -0.45L0.7 0.3Z", "#fff3b0", "#333", 0.07], ["p", _kr(0, 0.42, 0.14), "#ffe066"]], true],
+    uv: [1, [["p", _re(-0.85, -0.95, 1.7, 1.9, 0.08), "#ffffff", "#555", 0.07], ["p", [-0.55, -0.3, -0.05, 0.2, 0.45].map((x) => _re(x - 0.1, -0.5, 0.2, 0.55, 0.03)).join(""), "#2f6fdb"]], true],
+  };
+  // alles andere: Rahmen mit kurzem Namen (Geräteanschluss usw.)
+  function glyphVon(t) {
+    if (GLYPH[t]) return GLYPH[t];
+    const s = SYMK[t] || ["", "?", "", "#ccc", "#111"];
+    return [1, [["p", _re(-0.62, -0.62, 1.24, 1.24, 0.12), s[3], "#333", 0.05], _txt(s[1], s[4], s[1].length > 2 ? 0.42 : 0.6, s[1].length > 2 ? 0.15 : 0.21)]];
+  }
+  // Maße des Symbols in Einheiten (halbe Breite / halbe Höhe)
+  const glyphMass = (t) => { const g = glyphVon(t); return { hw: g[0], hh: 1 }; };
+  function glyphSvgTeile(t, r) {
+    const [n, teile, ohne] = glyphVon(t); const s = SYMK[t] || ["", "?", "", "#ccc"];
+    const rahmen = ohne ? "" : `<path d="${_re(-n, -1, 2 * n, 2, 0.22)}" fill="${RAHMEN}" stroke="${s[3]}" stroke-width="0.14"/>`;
+    return `<g transform="scale(${r})">${rahmen}${teile.map((x) => (x[0] === "p" ? `<path d="${x[1]}" fill="${x[2] || "none"}"${x[3] ? ` stroke="${x[3]}" stroke-width="${x[4]}" stroke-linecap="round"` : ""}/>` : `<text y="${x[4]}" text-anchor="middle" font-size="${x[3]}" font-weight="800" fill="${x[2]}" font-family="Inter, Arial, sans-serif">${esc(x[1])}</text>`)).join("")}</g>`;
+  }
+  // kleines Bild für die Symbol-Leiste unten
+  const glyphIcon = (t) => { const g = glyphVon(t); const w = g[0]; return `<svg viewBox="${-w - 0.15} -1.15 ${2 * w + 0.3} 2.3" width="${Math.min(60, 30 * (w + 0.15) / 1.15)}" height="30">${glyphSvgTeile(t, 1)}</svg>`; };
+  function glyphCanvas(ctx, t, x, y, r) {
+    const [n, teile, ohne] = glyphVon(t); const s = SYMK[t] || ["", "?", "", "#ccc"];
+    ctx.save(); ctx.translate(x, y); ctx.scale(r, r); ctx.lineCap = "round";
+    if (!ohne) { const p = new Path2D(_re(-n, -1, 2 * n, 2, 0.22)); ctx.fillStyle = RAHMEN; ctx.fill(p); ctx.lineWidth = 0.14; ctx.strokeStyle = s[3]; ctx.stroke(p); }
+    for (const x2 of teile) {
+      if (x2[0] === "p") { const p = new Path2D(x2[1]); if (x2[2] && x2[2] !== "none") { ctx.fillStyle = x2[2]; ctx.fill(p); } if (x2[3]) { ctx.lineWidth = x2[4]; ctx.strokeStyle = x2[3]; ctx.stroke(p); } }
+      else { ctx.fillStyle = x2[2]; ctx.font = `800 ${x2[3]}px Inter, Arial, sans-serif`; ctx.textAlign = "center"; ctx.fillText(x2[1], 0, x2[4]); }
+    }
+    ctx.restore();
+  }
+  // Möbel in echter Größe: [Breite in cm, Breite des Bildes in Einheiten]
+  const MB_CM = { mb_esstisch: [180, 3.8], mb_couchtisch: [110, 2.6], mb_sofa: [220, 4.6], mb_bett: [180, 3.4], mb_kueche: [280, 5], mb_schreib: [140, 3.2], mb_tuer: [90, 2], mb_fenster: [120, 2.4] };
+  function symRFuer(m, plan, W) {
+    const mb = MB_CM[m.t]; if (!mb || !plan || !plan.b) return symR(W) * (plan && plan.decke ? 1.6 : 1);
+    const k = plan.kal || KAL0, pxCm = ((k.r - k.l) * W) / (plan.b * 100); return (mb[0] * pxCm) / mb[1];
+  }
+  function symSvg(m, W, H, sel, plan) {
+    const x = m.x * W, y = m.y * H, r = symRFuer(m, plan, W), hw = glyphMass(m.t).hw * r, F = "Inter, Arial, sans-serif";
+    // unsichtbare Fläche zum Antippen bleibt groß genug für den Finger
+    return `<g data-m="${m.id}" transform="translate(${x},${y})"><rect x="${-Math.max(hw * 1.5, W * 0.03)}" y="${-Math.max(r * 1.6, W * 0.03)}" width="${2 * Math.max(hw * 1.5, W * 0.03)}" height="${2 * Math.max(r * 1.6, W * 0.03)}" fill="transparent"/>${sel ? `<rect x="${-hw - r * 0.35}" y="${-r * 1.35}" width="${2 * hw + r * 0.7}" height="${r * 2.7}" rx="${r * 0.4}" fill="rgba(255,210,60,.25)" stroke="#ffd23c" stroke-width="${r * 0.16}"/>` : ""}${glyphSvgTeile(m.t, r)}${m.g ? `<circle cx="${hw + r * 0.2}" cy="${-r * 1.05}" r="${r * 0.5}" fill="${GRUPPE_FARBE[m.g]}" stroke="#111" stroke-width="${r * 0.08}"/><text x="${hw + r * 0.2}" y="${-r * 0.84}" text-anchor="middle" font-size="${r * 0.6}" font-weight="900" fill="#111" font-family="${F}">${m.g}</text>` : ""}${m.h ? `<rect x="${-r * 1.2}" y="${r * 1.3}" width="${r * 2.4}" height="${r * 0.85}" rx="${r * 0.2}" fill="#111"/><text y="${r * 1.95}" text-anchor="middle" font-size="${r * 0.62}" font-weight="700" fill="#fff" font-family="${F}">${m.h} cm</text>` : ""}${m.name ? `<text y="${r * (m.h ? 2.9 : 1.95)}" text-anchor="middle" font-size="${r * 0.7}" font-weight="800" fill="#111" stroke="#fff" stroke-width="${r * 0.22}" paint-order="stroke" font-family="${F}">${esc(m.name)}</text>` : ""}</g>`;
   }
   // Öffnung (Tür/Fenster) als Rechteck in Bild-Anteilen; m.x = Mitte, Unterkante = Brüstung
   function oeRect(plan, m) {
@@ -455,7 +549,8 @@
     const lg = lage(plan, m); if (lg.links == null) return "";
     let txt, x, y;
     if (istOe(m.t)) { const r = oeRect(plan, m); txt = `↔ ${oeLinks(plan, m)} cm bis ${istFenster(m.t) ? "Fenster" : "Tür"}${istFenster(m.t) ? ` · Brüstung ${m.br}` : ""}`; x = r.x * W + (r.w * W) / 2; y = r.y * H - W * 0.02; }
-    else { txt = `↔ ${lg.links} cm${lg.hoehe != null ? ` · ↕ ${lg.hoehe} cm` : ""}`; x = m.x * W; y = m.y * H - W * 0.075; }
+    else if (istMb(m.t)) return "";
+    else { txt = plan.decke ? `↔ ${lg.links} cm v. Wand 4 · ↕ ${lg.hoehe} cm v. Wand 1` : `↔ ${lg.links} cm${lg.hoehe != null ? ` · ↕ ${lg.hoehe} cm` : ""}`; x = m.x * W; y = m.y * H - W * 0.075; }
     const fs = W * 0.026, bw = txt.length * fs * 0.55 + fs;
     // Pfeil von der linken Wandkante bis zum Objekt
     const k = plan.kal || KAL0, xl = k.l * W, xo = istOe(m.t) ? oeRect(plan, m).x * W : m.x * W, ya = Math.max(fs * 2, y + fs * 0.9);
@@ -469,19 +564,21 @@
       ctx.fillStyle = fen ? "#cfe8ff" : "#ffffff"; ctx.fillRect(rr.x * W, rr.y * H, rr.w * W, rr.h * H); ctx.lineWidth = W * 0.004; ctx.strokeStyle = "#8a9096"; ctx.strokeRect(rr.x * W, rr.y * H, rr.w * W, rr.h * H);
       ctx.fillStyle = "#333"; ctx.font = `800 ${W * 0.02}px Inter, Arial, sans-serif`; ctx.textAlign = "center"; ctx.fillText(`${SYMK[m.t][2].replace(/ \d+$/, "")} ${m.b} · ${oeLinks(plan, m)} cm v. l.`, rr.x * W + (rr.w * W) / 2, rr.y * H + W * 0.03);
     }
-    for (const m of (plan.marks || []).filter((q) => !istOe(q.t))) {
-      const s = SYMK[m.t] || ["", "?", "", "#ccc", "#111"]; const x = m.x * W, y = m.y * H, r = symR(W);
-      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = s[3]; ctx.fill(); ctx.lineWidth = r * 0.14; ctx.strokeStyle = "#111"; ctx.stroke();
-      ctx.fillStyle = s[4]; ctx.font = `800 ${r * (s[1].length > 2 ? 0.7 : 0.95)}px Inter, Arial, sans-serif`; ctx.textAlign = "center"; ctx.fillText(s[1], x, y + r * 0.36);
-      if (m.g) { ctx.beginPath(); ctx.arc(x + r * 0.95, y - r * 0.95, r * 0.55, 0, Math.PI * 2); ctx.fillStyle = GRUPPE_FARBE[m.g]; ctx.fill(); ctx.lineWidth = r * 0.1; ctx.strokeStyle = "#111"; ctx.stroke(); ctx.fillStyle = "#111"; ctx.font = `900 ${r * 0.65}px Inter, Arial, sans-serif`; ctx.fillText(m.g, x + r * 0.95, y - r * 0.72); }
-      if (m.h) { ctx.fillStyle = "#111"; ctx.fillRect(x - r * 1.3, y + r * 1.15, r * 2.6, r * 0.95); ctx.fillStyle = "#fff"; ctx.font = `700 ${r * 0.7}px Inter, Arial, sans-serif`; ctx.fillText(m.h + " cm", x, y + r * 1.85); }
-      const lg = lage(plan, m); if (lg.links != null) { ctx.fillStyle = "rgba(0,0,0,.75)"; ctx.fillRect(x - r * 1.6, y - r * 2.15, r * 3.2, r * 0.95); ctx.fillStyle = "#00e5ff"; ctx.font = `700 ${r * 0.68}px Inter, Arial, sans-serif`; ctx.fillText("↔ " + lg.links + " cm", x, y - r * 1.45); }
+    for (const m of (plan.marks || []).filter((q) => !istOe(q.t)).sort((a, b) => istMb(b.t) - istMb(a.t))) {
+      const s = SYMK[m.t] || ["", "?", "", "#ccc", "#111"]; const x = m.x * W, y = m.y * H, r = symRFuer(m, plan, W);
+      const r2 = symRFuer(m, plan, W); const hw = glyphMass(m.t).hw * r2; void s; if (istMb(m.t)) { glyphCanvas(ctx, m.t, x, y, r2); continue; }
+      glyphCanvas(ctx, m.t, x, y, r); ctx.textAlign = "center";
+      if (m.g) { ctx.beginPath(); ctx.arc(x + hw + r * 0.2, y - r * 1.05, r * 0.5, 0, Math.PI * 2); ctx.fillStyle = GRUPPE_FARBE[m.g]; ctx.fill(); ctx.lineWidth = r * 0.08; ctx.strokeStyle = "#111"; ctx.stroke(); ctx.fillStyle = "#111"; ctx.font = `900 ${r * 0.6}px Inter, Arial, sans-serif`; ctx.fillText(m.g, x + hw + r * 0.2, y - r * 0.84); }
+      if (m.h) { ctx.fillStyle = "#111"; ctx.fillRect(x - r * 1.2, y + r * 1.3, r * 2.4, r * 0.85); ctx.fillStyle = "#fff"; ctx.font = `700 ${r * 0.62}px Inter, Arial, sans-serif`; ctx.fillText(m.h + " cm", x, y + r * 1.95); }
+      if (m.name) { ctx.font = `800 ${r * 0.7}px Inter, Arial, sans-serif`; ctx.lineWidth = r * 0.22; ctx.strokeStyle = "#fff"; ctx.strokeText(m.name, x, y + r * (m.h ? 2.9 : 1.95)); ctx.fillStyle = "#111"; ctx.fillText(m.name, x, y + r * (m.h ? 2.9 : 1.95)); }
+      const lg = lage(plan, m); if (istMb(m.t)) continue;
+      if (lg.links != null) { const tx = plan.decke && lg.hoehe != null ? `↔ ${lg.links} · ↕ ${lg.hoehe} cm` : "↔ " + lg.links + " cm"; const bw = plan.decke ? r * 5.4 : r * 3.2; ctx.fillStyle = "rgba(0,0,0,.75)"; ctx.fillRect(x - bw / 2, y - r * 2.15, bw, r * 0.95); ctx.fillStyle = "#00e5ff"; ctx.font = `700 ${r * 0.68}px Inter, Arial, sans-serif`; ctx.fillText(tx, x, y - r * 1.45); }
     }
   }
 
   // ---------- Lichtgruppen: welche Schalter schalten welche Lampe → Aus-/Wechsel-/Kreuzschaltung ----------
   const SCHALT_T = ["sch1", "schw", "schk", "schs", "taster", "dimmer", "knx", "kontroll", "bwm", "praes"];
-  const LICHT_T = ["auslass", "wandl", "spot", "ledleiste", "aussenl"];
+  const LICHT_T = ["auslass", "wandl", "spot", "ledleiste", "aussenl", "pendel"];
   const GRUPPEN_BUCHST = ["A", "B", "C", "D", "E", "F"];
   // Automatisch: normale Lichtschalter und Leuchten eines Raums gehören zu „Licht A“ (Hauptlicht) – änderbar per Antippen
   const AUTO_T = ["sch1", "schw", "schk", "schs", "taster", "dimmer", "auslass", "spot", "ledleiste"];
@@ -495,13 +592,34 @@
   function lichtGruppen(p, raumId) {
     const g = {};
     for (const e of p.eintraege) if (e.raumId === raumId && e.plan) for (const m of e.plan.marks || []) if (m.g) {
-      const x = (g[m.g] = g[m.g] || { lichter: 0, schalter: 0, orte: [] });
-      if (LICHT_T.includes(m.t)) x.lichter++; else if (SCHALT_T.includes(m.t)) { x.schalter++; x.orte.push(`Wand ${e.wand || "?"}${m.links != null ? ` ${m.links} cm v. l.` : ""}`); }
+      const x = (g[m.g] = g[m.g] || { lichter: 0, schalter: 0, orte: [], namen: [] });
+      if (LICHT_T.includes(m.t)) { x.lichter++; if (m.name && !x.namen.includes(m.name)) x.namen.push(m.name); } else if (SCHALT_T.includes(m.t)) { x.schalter++; x.orte.push(`Wand ${e.wand || "?"}${m.links != null ? ` ${m.links} cm v. l.` : ""}`); }
     }
     return Object.entries(g).sort().map(([b, x]) => ({ b, ...x, ...schaltungVon(x.schalter) }));
   }
-  const gruppenText = (gr) => gr.map((x) => `Licht ${x.b}: ${x.lichter} Leuchte(n), ${x.schalter} Schaltstelle(n) → ${x.art} (${x.kurz})`).join("\n");
+  const gruppenText = (gr) => gr.map((x) => `Licht ${x.b}${x.namen && x.namen.length ? ` (${x.namen.join(", ")})` : ""}: ${x.lichter} Leuchte(n), ${x.schalter} Schaltstelle(n) → ${x.art} (${x.kurz})`).join("\n");
 
+  // Welche Schaltung brauche ich? (Erklärung für Lernen + Anklemmplan)
+  const SCHALT_INFO = `<div class="card schalt-info"><h3>💡 Welche Schaltung brauche ich?</h3>
+    <p class="muted">Entscheidend ist: <b>Von wie vielen Stellen</b> soll <b>dieselbe Lampe</b> geschaltet werden?</p>
+    <table class="si-tab"><tr><th>Stellen</th><th>Schaltung</th><th>Du brauchst</th><th>Typisch</th></tr>
+      <tr><td><b>1</b></td><td>Ausschaltung</td><td>1 Ausschalter</td><td>Bad, Abstellraum, WC</td></tr>
+      <tr><td><b>2</b></td><td>Wechselschaltung</td><td>2 Wechselschalter</td><td>Flur (2 Türen), Wohnzimmer, Schlafzimmer (Tür + Bett)</td></tr>
+      <tr><td><b>3</b></td><td>Kreuzschaltung</td><td>2 Wechsel- + 1 Kreuzschalter (in der Mitte)</td><td>Treppenhaus, langer Flur</td></tr>
+      <tr><td><b>4 und mehr</b></td><td>Stromstoßschaltung</td><td>Taster + Stromstoßschalter im Verteiler</td><td>großer Flur, viele Türen</td></tr></table>
+    <ul>
+      <li><b>2 Ausschalter im Raum?</b> Ja – aber nur, wenn jeder eine <b>andere</b> Lampe schaltet (z. B. Deckenlicht + Spiegelleuchte). Für <b>dieselbe</b> Lampe von 2 Stellen geht das <b>nicht</b> → dann 2 Wechselschalter.</li>
+      <li><b>Tipp:</b> Ein Wechselschalter funktioniert auch als Ausschalter (eine Klemme bleibt frei). Viele Elektriker setzen darum überall Wechselschalter.</li>
+      <li><b>Serienschalter</b> = 2 Wippen in einem Schalter → 2 verschiedene Lampen (z. B. Decke + Spots) von <b>einer</b> Stelle.</li>
+    </ul>
+    <h3>🔆 Dimmer</h3>
+    <ul>
+      <li><b>1 Stelle:</b> Dimmer statt Ausschalter einsetzen.</li>
+      <li><b>2 Stellen:</b> An einer Stelle ein <b>Dimmer mit Wechselfunktion</b> (Wechsel-Dimmer), an der anderen ein normaler Wechselschalter. Gedimmt wird nur am Dimmer, die andere Stelle schaltet nur an/aus.</li>
+      <li><b>Bequemer:</b> Tast-Dimmer mit <b>Nebenstellen</b> (Taster) – dann kann man von jeder Stelle dimmen. Geht auch für 3 und mehr Stellen.</li>
+      <li><b>LED:</b> Nur dimmbare LED-Lampen und einen <b>LED-geeigneten Dimmer</b> verwenden (Mindestlast beachten). Sonst flackert es.</li>
+      <li>Ein Dimmer braucht oft eine <b>tiefe Schalterdose</b> und manchmal einen <b>Neutralleiter (N)</b> – vorher in die Anleitung schauen.</li>
+    </ul></div>`;
   // Anklemmpläne (Skizzen) – Klemmen am Einsatz nach Herstellerangabe prüfen
   function anklemmSvg(art) {
     const ad = (x1, y1, x2, y2, f, d) => `<path d="M${x1} ${y1} ${d || `L${x2} ${y2}`}" stroke="${f}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
@@ -531,7 +649,7 @@
   }
   async function anklemmDialog(start) {
     const arten = [["aus", "Ausschaltung"], ["wechsel", "Wechselschaltung"], ["kreuz", "Kreuzschaltung"]];
-    return dialog(`<p class="frage">🔌 So wird angeklemmt</p><div class="row ak-tabs">${arten.map(([k, t]) => `<button class="btn sm" data-ak="${k}">${t}</button>`).join("")}</div><div class="ak-bild"></div>
+    return dialog(`<p class="frage">🔌 So wird angeklemmt</p><details class="si-auf"><summary>💡 Welche Schaltung brauche ich? (Aus / Wechsel / Kreuz / Dimmer)</summary>${SCHALT_INFO}</details><div class="row ak-tabs">${arten.map(([k, t]) => `<button class="btn sm" data-ak="${k}">${t}</button>`).join("")}</div><div class="ak-bild"></div>
       <p class="muted" style="font-size:14px">⚠️ Vorher freischalten (5 Sicherheitsregeln). Klemmenbezeichnung am Einsatz kann je Hersteller abweichen (L/P, 1/2 oder ↑↓) – Aufdruck auf dem Einsatz gilt. Korrespondierende Adern beidseitig gleich kennzeichnen.</p><div class="btns"><button class="btn" data-v="">Schließen</button></div>`, (dl) => {
       const zeig = (k) => { $(".ak-bild", dl).innerHTML = anklemmSvg(k); $$("[data-ak]", dl).forEach((b) => b.classList.toggle("volt", b.dataset.ak === k)); };
       $$("[data-ak]", dl).forEach((b) => (b.onclick = () => zeig(b.dataset.ak))); zeig(start || "wechsel");
@@ -594,7 +712,7 @@
   const OEFF = { tuer: "Tür", fenster: "Fenster", wanne: "Wanne/Dusche", kamin: "Kamin/Schornstein", vorsprung: "Vorsprung/Vorsatzschale", aussparung: "Aussparung (Heizung)", nische: "Nische/Möbel" };
   const OEFF_KURZ = (a) => OEFF[a].split(/[ /]/)[0];
   const TIEF_ARTEN = ["kamin", "vorsprung", "aussparung"];
-  function zahlCm(v) { if (v == null || v === "") return null; const n = parseFloat(String(v).replace(",", ".")); if (isNaN(n)) return null; return n < 10 ? Math.round(n * 100) : Math.round(n); }
+  function zahlCm(v) { if (v == null || v === "") return null; const n = parseFloat(String(v).replace(",", ".")); if (isNaN(n)) return null; return n < 10 ? Math.round(n * 100) : n >= 1000 ? Math.round(n / 10) : Math.round(n); } // < 10 = Meter, 10–999 = cm, ab 1000 = mm
   // „Breite 4,20 Höhe 2,50 Tür 80 von links 90 breit, Fenster 2,10 von links 1,20 breit Brüstung 90 Höhe 1,30“
   function wandVerstehen(text) {
     const t = zahlenNormal(text).replace(/(\d+(?:,\d+)?)\s*meter\s*(?:große[nr]?|tiefe[nr]?)?\s*(vorsprung|ecke)(?![a-zäöüß])/g, "$2 tiefe $1").replace(/(?<![a-zäöüß])(rechts|links)\s+(?:(?:ist|sind|noch|da|gibt es)\s+)*(?:(?:eine?|ein|1)\s+)?(ecke|vorsprung|kamin|schornstein|schacht|vorsatzschale|aussparung|nische)/g, "$2 $1"); const X = "(\\d+(?:,\\d+)?)"; const out = { oeff: [] };
@@ -631,6 +749,14 @@
     else { o.b = o.b || 100; o.h = o.h || 200; o.br = o.br || 0; }
     return o;
   }
+  // Tür und Fenster aus dem Wand-Fenster werden verschiebbare Symbole (mit Live-Maßen)
+  const BEWEGLICH = ["tuer", "fenster"];
+  function oeZurueck(e, plan) {
+    if (!e.wandDaten) return; const ids = new Set();
+    for (const m of plan.marks) if (m.oid) { ids.add(m.oid); const o = e.wandDaten.oeff.find((q) => q.id === m.oid); if (o) { o.x = oeLinks(plan, m); o.b = m.b; o.h = m.hh; o.br = m.br; } }
+    e.wandDaten.oeff = e.wandDaten.oeff.filter((o) => !BEWEGLICH.includes(o.art) || !o.id || ids.has(o.id));
+    e.text = `📐 Wand ${e.wandDaten.wand} – ${mDE(e.wandDaten.b / 100)} × ${mDE(e.wandDaten.hw / 100)} m${e.wandDaten.oeff.length ? ", " + e.wandDaten.oeff.map((o) => OEFF[o.art]).join(", ") : ""}`;
+  }
   async function wandBild(w) {
     const B = w.b, Hh = w.hw, PX = 1600, sk = (PX - 160) / B; const Wp = PX, Hp = Math.round(Hh * sk + 170);
     const c = document.createElement("canvas"); c.width = Wp; c.height = Hp; const g = c.getContext("2d");
@@ -640,7 +766,7 @@
     g.fillStyle = "#8b5a2b"; g.fillRect(L - 10, U, R - L + 20, 26);                             // Boden braun
     g.strokeStyle = "#6c7177"; g.lineWidth = 3; g.strokeRect(L, T, R - L, U - T);
     g.strokeStyle = "rgba(0,0,0,.08)"; g.lineWidth = 1; for (let cm = 50; cm < B; cm += 50) { g.beginPath(); g.moveTo(X(cm), T); g.lineTo(X(cm), U); g.stroke(); }
-    for (const o of w.oeff || []) {
+    for (const o of (w.oeff || []).filter((q) => !BEWEGLICH.includes(q.art))) {
       const x1 = X(o.x || 0), x2 = X((o.x || 0) + o.b), y1 = Y((o.br || 0) + (o.h || Hh)), y2 = Y(o.br || 0);
       if (o.art === "tuer") { g.fillStyle = "#ffffff"; g.fillRect(x1, y1, x2 - x1, y2 - y1); g.strokeStyle = "#9aa0a6"; g.lineWidth = 6; g.strokeRect(x1, y1, x2 - x1, y2 - y1); g.fillStyle = "#9aa0a6"; g.beginPath(); g.arc(x2 - 26, Y(105), 7, 0, 7); g.fill(); }
       else if (o.art === "fenster") { g.fillStyle = "#cfe8ff"; g.fillRect(x1, y1, x2 - x1, y2 - y1); g.strokeStyle = "#ffffff"; g.lineWidth = 10; g.strokeRect(x1, y1, x2 - x1, y2 - y1); g.lineWidth = 6; g.beginPath(); g.moveTo((x1 + x2) / 2, y1); g.lineTo((x1 + x2) / 2, y2); g.stroke(); }
@@ -663,8 +789,9 @@
     const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.9));
     return { blob, kal: { l: L / Wp, r: R / Wp, o: T / Hp, u: U / Hp } };
   }
-  async function wandDialog(p, raumId, alt) {
-    const w = alt ? JSON.parse(JSON.stringify(alt.wandDaten)) : { wand: String(Math.min(4, p.eintraege.filter((x) => x.raumId === raumId && x.wandDaten).length + 1)), b: null, hw: null, oeff: [] };
+  async function wandDialog(p, raumId, alt, nr) {
+    const gegen = nr ? p.eintraege.find((x) => x.raumId === raumId && x.wandDaten && x.wandDaten.wand === String(((+nr + 1) % 4) + 1)) : null; // 1↔3, 2↔4
+    const w = alt ? JSON.parse(JSON.stringify(alt.wandDaten)) : { wand: nr || String(Math.min(4, p.eintraege.filter((x) => x.raumId === raumId && x.wandDaten).length + 1)), b: gegen && +nr <= 4 ? gegen.wandDaten.b : null, hw: (gegen || p.eintraege.find((x) => x.raumId === raumId && x.wandDaten)) ? (gegen || p.eintraege.find((x) => x.raumId === raumId && x.wandDaten)).wandDaten.hw : raumStand(p, raumId).mass.h ? Math.round(raumStand(p, raumId).mass.h * 100) : null, oeff: [] };
     const raumN = (p.raeume.find((r) => r.id === raumId) || {}).name || "";
     const ok = await dialog(`<p class="frage">📐 Wand-Skizze · ${esc(raumN)}</p>
       <p class="muted" style="font-size:14px">Mit dem Laser messen und hier sprechen, z. B.: „Breite 4,20 Höhe 2,50, Tür 80 von links 90 breit, Fenster 2,10 von links 1,20 breit Brüstung 90, Kamin 3 Meter von links 50 breit 30 tief“</p>
@@ -672,13 +799,27 @@
       <div class="wd-meldung"></div><div class="wd-form"></div>
       <div class="btns"><button class="btn volt" data-x="ok">Wand zeichnen → Schalter einsetzen</button><button class="btn" data-v="">Abbrechen</button></div>`, (dl, zu) => {
       const form = () => {
-        $(".wd-form", dl).innerHTML = `<div class="grid2"><label>Wand Nr.<select data-w="wand">${["1", "2", "3", "4", "5", "6"].map((n) => `<option ${w.wand === n ? "selected" : ""}>${n}</option>`).join("")}</select></label><span></span><label>Breite (m)<input data-w="b" inputmode="decimal" value="${w.b ? mDE(w.b / 100) : ""}" placeholder="4,20"></label><label>Höhe (m)<input data-w="hw" inputmode="decimal" value="${w.hw ? mDE(w.hw / 100) : ""}" placeholder="2,50"></label></div>
+        $(".wd-form", dl).innerHTML = `<div class="grid2"><label>Wand Nr.<select data-w="wand">${["1", "2", "3", "4", "5", "6"].map((n) => `<option ${w.wand === n ? "selected" : ""}>${n}</option>`).join("")}</select></label><span></span><label>Breite (m)<input data-w="b" inputmode="decimal" value="${w.b ? mDE(w.b / 100) : ""}" placeholder="z. B. 4,20"></label><label>Höhe (m)<input data-w="hw" inputmode="decimal" value="${w.hw ? mDE(w.hw / 100) : ""}" placeholder="z. B. 2,50"></label></div>
           ${w.oeff.map((o, i) => `<div class="wd-oe"><b>${OEFF_KURZ(o.art)}</b><label>ab links (cm)<input data-o="${i}" data-k="x" inputmode="decimal" value="${o.x ?? ""}"></label><label>Breite<input data-o="${i}" data-k="b" inputmode="decimal" value="${o.b ?? ""}"></label><label>Höhe<input data-o="${i}" data-k="h" inputmode="decimal" value="${o.h ?? ""}" placeholder="${["kamin", "vorsprung"].includes(o.art) ? "bis Decke" : ""}"></label>${o.art === "fenster" || o.art === "aussparung" ? `<label>${o.art === "fenster" ? "Brüstung" : "ab Boden"}<input data-o="${i}" data-k="br" inputmode="decimal" value="${o.br ?? ""}"></label>` : ""}${TIEF_ARTEN.includes(o.art) ? `<label>${o.art === "aussparung" ? "Tiefe" : "steht vor"}<input data-o="${i}" data-k="t" inputmode="decimal" value="${o.t ?? ""}"></label>` : ""}<button class="btn sm danger" data-del="${i}">✕</button></div>`).join("")}
           <div class="row" style="margin-top:8px">${Object.entries(OEFF).map(([k, t]) => `<button class="btn sm" data-neu="${k}">+ ${t}</button>`).join("")}</div>`;
-        $$("[data-w]", dl).forEach((i) => (i.onchange = () => { w[i.dataset.w] = i.dataset.w === "wand" ? i.value : zahlCm(i.value); }));
-        $$("[data-o]", dl).forEach((i) => (i.onchange = () => { i.classList.toggle("fehlt", !i.value && i.dataset.k === "x"); w.oeff[+i.dataset.o][i.dataset.k] = zahlCm(i.value); if (i.dataset.k === "x" && w.oeff[+i.dataset.o][i.dataset.k] != null && w.oeff[+i.dataset.o].x < 10 && i.value.indexOf(",") < 0) w.oeff[+i.dataset.o].x = Math.round(parseFloat(i.value)); }));
-        $$("[data-del]", dl).forEach((b) => (b.onclick = () => { w.oeff.splice(+b.dataset.del, 1); form(); }));
-        $$("[data-neu]", dl).forEach((b) => (b.onclick = () => { w.oeff.push(wandStandard({ art: b.dataset.neu, x: null })); form(); }));
+        $$("[data-w]", dl).forEach((i) => (i.oninput = i.onchange = () => { w[i.dataset.w] = i.dataset.w === "wand" ? i.value : zahlCm(i.value); }));
+        $$("[data-o]", dl).forEach((i) => (i.oninput = i.onchange = () => { i.classList.toggle("fehlt", !i.value && i.dataset.k === "x"); w.oeff[+i.dataset.o][i.dataset.k] = zahlCm(i.value); if (i.dataset.k === "x" && w.oeff[+i.dataset.o][i.dataset.k] != null && w.oeff[+i.dataset.o].x < 10 && i.value.indexOf(",") < 0) w.oeff[+i.dataset.o].x = Math.round(parseFloat(i.value)); }));
+        // iPad: Enter springt ins nächste Feld; Werte vor jedem Neuaufbau übernehmen
+        const felder = $$(".wd-form input", dl);
+        felder.forEach((i) => (i.onfocus = () => { const v0 = i.value; if (!v0) return; i.select(); setTimeout(() => { if (i.value === v0 && document.activeElement === i) try { i.setSelectionRange(0, v0.length); } catch (e) { /* egal */ } }, 0); }));
+        // Enter: ist alles Nötige da → Wand zeichnen (zurück zur Skizze), sonst ins nächste leere Pflichtfeld
+        // Wand ändern: Enter = übernehmen und zurück zur Skizze. Neue Wand: Enter = nächstes Feld, im letzten Feld zeichnen.
+        felder.forEach((i, n) => (i.onkeydown = (ev) => {
+          if (ev.key !== "Enter") return; ev.preventDefault(); sichern();
+          if (!alt && felder[n + 1]) { felder[n + 1].focus(); return; }
+          if (!alt && i.dataset.w) { i.blur(); return; } // neue Wand: nach Breite/Höhe erst Tür/Fenster hinzufügen können
+          const leer = felder.find((f) => !f.value && (f.dataset.w === "b" || f.dataset.w === "hw" || f.dataset.k === "x"));
+          if (leer) { leer.focus(); return; }
+          i.blur(); $('[data-x="ok"]', dl).click();
+        }));
+        const sichern = () => $$(".wd-form input, .wd-form select", dl).forEach((i) => i.dispatchEvent(new Event("change")));
+        $$("[data-del]", dl).forEach((b) => (b.onclick = () => { sichern(); w.oeff.splice(+b.dataset.del, 1); form(); }));
+        $$("[data-neu]", dl).forEach((b) => (b.onclick = () => { sichern(); w.oeff.push(wandStandard({ art: b.dataset.neu, x: null })); form(); }));
       };
       form();
       const meld = (html, ok) => { const m = $(".wd-meldung", dl); m.innerHTML = html ? `<div class="${ok ? "wd-ok" : "wd-fehler"}">${html}</div>` : ""; if (html) m.scrollIntoView({ block: "nearest", behavior: "smooth" }); };
@@ -692,7 +833,7 @@
       };
       $('[data-x="ok"]', dl).onclick = () => {
         $$("input", dl).forEach((i) => i.dispatchEvent(new Event("change")));
-        if (!w.b || !w.hw) { $$('[data-w="b"], [data-w="hw"]', dl).forEach((i) => { if (!i.value) i.classList.add("fehlt"); }); return meld("⚠️ Bitte <b>Breite und Höhe</b> der Wand eintragen."); }
+        if (!w.b || !w.hw) { $$('[data-w="b"], [data-w="hw"]', dl).forEach((i) => { if (!i.value) i.classList.add("fehlt"); }); return meld("⚠️ Bitte <b>Breite und Höhe</b> der Wand eintippen. Die grauen Zahlen sind nur Beispiele."); }
         const fehlt = w.oeff.findIndex((o) => o.x == null);
         if (fehlt >= 0) { const i = $(`[data-o="${fehlt}"][data-k="x"]`, dl); if (i) { i.classList.add("fehlt"); i.focus(); } return meld(`⚠️ <b>${OEFF[w.oeff[fehlt].art]}:</b> Abstand von links fehlt (in cm, von der linken Wandkante bis zur ${w.oeff[fehlt].art === "tuer" ? "Tür" : "Kante"}). Nicht gemessen? Dann die ${OEFF[w.oeff[fehlt].art]} mit ✕ entfernen.`); }
         zu(true);
@@ -704,28 +845,97 @@
     if (!e) { e = { id: uid(), zeit: Date.now(), raumId, text: "", d: {}, plan: { marks: [], striche: [] } }; p.eintraege.push(e); }
     const fid = e.fotoId || uid(); delete urlCache[fid]; await DB.fotoPut({ id: fid, projektId: p.id, blob: bild.blob });
     e.fotoId = fid; e.wandDaten = w; e.wand = w.wand; e.text = `📐 Wand ${w.wand} – ${mDE(w.b / 100)} × ${mDE(w.hw / 100)} m${w.oeff.length ? ", " + w.oeff.map((o) => OEFF[o.art]).join(", ") : ""}`;
-    e.plan = e.plan || { marks: [], striche: [] }; e.plan.b = w.b / 100; e.plan.hw = w.hw / 100; e.plan.kal = bild.kal; e.plan.oeffW = (w.oeff || []).filter((o) => o.art !== "wanne").map((o) => ({ x: o.x, b: o.b }));
+    e.plan = e.plan || { marks: [], striche: [] }; e.plan.b = w.b / 100; e.plan.hw = w.hw / 100; e.plan.kal = bild.kal; e.plan.oeffW = (w.oeff || []).filter((o) => o.art !== "wanne" && !BEWEGLICH.includes(o.art)).map((o) => ({ x: o.x, b: o.b }));
+    e.plan.marks = (e.plan.marks || []).filter((m) => !m.oid);
+    for (const o of w.oeff || []) if (BEWEGLICH.includes(o.art)) { o.id = o.id || uid(); const tuer = o.art === "tuer"; e.plan.marks.push({ id: uid(), oid: o.id, t: tuer ? (o.b >= 150 ? "oe_tuer2" : "oe_tuer") : "oe_fenster", x: xAusCm(e.plan, (o.x || 0) + o.b / 2), y: yAusCm(e.plan, tuer ? 0 : o.br || 0), b: o.b, hh: o.h || (tuer ? 201 : 130), br: tuer ? 0 : o.br || 0 }); }
     const wn = w.oeff.find((o) => o.art === "wanne"); if (wn) e.plan.wanne = { l: bild.kal.l + (wn.x / w.b) * (bild.kal.r - bild.kal.l), r: bild.kal.l + ((wn.x + wn.b) / w.b) * (bild.kal.r - bild.kal.l) }; else delete e.plan.wanne;
     return e;
+  }
+  // ---------- Deckenansicht: Raum von oben (Wand 1 unten, 2 rechts, 3 oben, 4 links) ----------
+  async function deckeBild(dd) {
+    const L0 = dd.l, B0 = dd.b, PX = 1600, sk = Math.min((PX - 260) / L0, 1100 / B0); const Wp = PX, Hp = Math.round(B0 * sk + 230);
+    const c = document.createElement("canvas"); c.width = Wp; c.height = Hp; const g = c.getContext("2d");
+    const L = Math.round((Wp - L0 * sk) / 2), T = 105, R = L + L0 * sk, U = T + B0 * sk; const X = (cm) => L + cm * sk, Y = (cm) => U - cm * sk;
+    g.fillStyle = "#1b1f24"; g.fillRect(0, 0, Wp, Hp);
+    g.fillStyle = "#f1efe9"; g.fillRect(L, T, R - L, U - T);
+    g.strokeStyle = "rgba(0,0,0,.07)"; g.lineWidth = 1;
+    for (let cm = 50; cm < L0; cm += 50) { g.beginPath(); g.moveTo(X(cm), T); g.lineTo(X(cm), U); g.stroke(); }
+    for (let cm = 50; cm < B0; cm += 50) { g.beginPath(); g.moveTo(L, Y(cm)); g.lineTo(R, Y(cm)); g.stroke(); }
+    g.setLineDash([14, 10]); g.strokeStyle = "rgba(255,120,0,.55)"; g.lineWidth = 3; g.beginPath(); g.moveTo(X(L0 / 2), T); g.lineTo(X(L0 / 2), U); g.moveTo(L, Y(B0 / 2)); g.lineTo(R, Y(B0 / 2)); g.stroke(); g.setLineDash([]);
+    g.fillStyle = "rgba(255,120,0,.85)"; g.beginPath(); g.arc(X(L0 / 2), Y(B0 / 2), 9, 0, 7); g.fill(); g.font = "700 22px Inter, Arial, sans-serif"; g.textAlign = "left"; g.fillText("Raummitte", X(L0 / 2) + 14, Y(B0 / 2) - 12);
+    g.strokeStyle = "#5b6168"; g.lineWidth = 16; g.strokeRect(L - 8, T - 8, R - L + 16, U - T + 16);
+    g.fillStyle = "#ffd23c"; g.font = "800 30px Inter, Arial, sans-serif"; g.textAlign = "center";
+    g.fillText(`Wand 1 · ${mDE(L0 / 100)} m`, (L + R) / 2, U + 52); g.fillText("Wand 3", (L + R) / 2, T - 30);
+    g.save(); g.translate(L - 42, (T + U) / 2); g.rotate(-Math.PI / 2); g.fillText(`Wand 4 · ${mDE(B0 / 100)} m`, 0, 0); g.restore();
+    g.save(); g.translate(R + 42, (T + U) / 2); g.rotate(Math.PI / 2); g.fillText("Wand 2", 0, 0); g.restore();
+    g.fillStyle = "#9aa0a6"; g.font = "600 21px Inter, Arial, sans-serif"; g.fillText("Decke von unten gesehen – wie ein Grundriss", (L + R) / 2, U + 88);
+    const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.9));
+    return { blob, kal: { l: L / Wp, r: R / Wp, o: T / Hp, u: U / Hp } };
+  }
+  async function deckeDialog(p, raumId, alt) {
+    const rs = raumStand(p, raumId), raumN = (p.raeume.find((r) => r.id === raumId) || {}).name || "";
+    const dd = alt ? { ...alt.deckeDaten } : { l: rs.mass.l ? Math.round(rs.mass.l * 100) : null, b: rs.mass.b ? Math.round(rs.mass.b * 100) : null };
+    const ok = await dialog(`<p class="frage">💡 Decke · ${esc(raumN)}</p>
+      <p class="muted" style="font-size:14px">Der Raum wird von oben gezeichnet. Dann setzt du die Lampen genau dorthin, wo sie hinkommen – z. B. in die Raummitte oder über den Esstisch. Die App zeigt den Abstand zu den Wänden.</p>
+      <div class="decke-skizze"><div>Wand 3</div><div><span>Wand 4</span><b>Raum</b><span>Wand 2</span></div><div>Wand 1</div></div>
+      <p class="muted" style="font-size:13px">Tipp: <b>Wand 1</b> ist die Wand, die du als erstes gezeichnet hast (meist mit der Tür). Wand 2 rechts davon, Wand 3 gegenüber, Wand 4 links.</p>
+      <div class="grid2"><label>Länge (Wand 1, m)<input data-d="l" inputmode="decimal" value="${dd.l ? mDE(dd.l / 100) : ""}" placeholder="z. B. 4,20"></label><label>Breite (Wand 4, m)<input data-d="b" inputmode="decimal" value="${dd.b ? mDE(dd.b / 100) : ""}" placeholder="z. B. 3,80"></label></div>
+      <div class="wd-meldung"></div>
+      <div class="btns"><button class="btn volt" data-x="ok">Decke zeichnen → Lampen setzen</button><button class="btn" data-v="">Abbrechen</button></div>`, (dl, zu) => {
+      $('[data-x="ok"]', dl).onclick = () => {
+        $$("[data-d]", dl).forEach((i) => (dd[i.dataset.d] = zahlCm(i.value)));
+        if (!dd.l || !dd.b) { $$("[data-d]", dl).forEach((i) => { if (!i.value) i.classList.add("fehlt"); }); $(".wd-meldung", dl).innerHTML = `<div class="wd-fehler">⚠️ Bitte <b>Länge und Breite</b> des Raums eintippen. Die grauen Zahlen sind nur Beispiele.</div>`; return; }
+        zu(true);
+      };
+    });
+    if (!ok) return null;
+    const bild = await deckeBild(dd); dd.kal = bild.kal;
+    let e = alt;
+    if (!e) { e = { id: uid(), zeit: Date.now(), raumId, text: "", d: {}, plan: { marks: [], striche: [] } }; p.eintraege.push(e); }
+    const fid = e.fotoId || uid(); delete urlCache[fid]; await DB.fotoPut({ id: fid, projektId: p.id, blob: bild.blob });
+    e.fotoId = fid; e.deckeDaten = dd; e.wand = ""; e.text = `💡 Decke – ${mDE(dd.l / 100)} × ${mDE(dd.b / 100)} m`;
+    e.plan = e.plan || { marks: [], striche: [] }; e.plan.decke = true; e.plan.b = dd.l / 100; e.plan.hw = dd.b / 100; e.plan.kal = bild.kal;
+    return e;
+  }
+  // Welche Schalter schalten diese Licht-Gruppe? (aus den Wand-Skizzen des Raums)
+  function schalterOrte(p, e, plan, g) {
+    const o = [];
+    for (const e2 of p.eintraege) { if (e2.raumId !== e.raumId) continue; const pl = e2 === e ? plan : e2.plan; if (!pl) continue; for (const m of pl.marks || []) if (m.g === g && SCHALT_T.includes(m.t)) o.push(`${SYMK[m.t][2]} ${e2.deckeDaten ? "(Decke)" : `Wand ${e2.wand || "?"}`}${m.links != null && !e2.deckeDaten ? `, ${m.links} cm v. l.` : ""}`); }
+    return o;
+  }
+  // Editor öffnen; Tipp auf eine andere Wandnummer speichert und springt zu dieser Wand (gibt es sie noch nicht: Maße eingeben)
+  async function editorSchleife(p, e) {
+    let r = await planEditor(p, e);
+    for (;;) {
+      if (r === "neu") { r = await planEditor(p, e); continue; }
+      if (r && r.wand) {
+        await DB.put(p);
+        let z = p.eintraege.find((x) => x.raumId === e.raumId && x.wandDaten && x.wandDaten.wand === r.wand);
+        if (!z) { z = await wandDialog(p, e.raumId, null, r.wand); if (!z) return true; await DB.put(p); }
+        e = z; r = await planEditor(p, e); continue;
+      }
+      return r;
+    }
   }
   async function planEditor(p, e) {
     const f = await DB.foto(e.fotoId); if (!f) return false;
     const url = URL.createObjectURL(f.blob); const bild = new Image(); bild.src = url; await new Promise((r) => { bild.onload = bild.onerror = r; });
     const W = 1000, H = Math.round((1000 * bild.naturalHeight) / bild.naturalWidth) || 750;
     const plan = JSON.parse(JSON.stringify(e.plan || { marks: [], striche: [] })); let wand = e.wand || "";
+    const decke = !!e.deckeDaten; if (decke) { plan.decke = true; if (!plan.b) { plan.b = e.deckeDaten.l / 100; plan.hw = e.deckeDaten.b / 100; plan.kal = e.deckeDaten.kal; } }
     const bad = istBad((p.raeume.find((r) => r.id === e.raumId) || {}).name);
-    let werkzeug = "sd1", sel = null, verlauf = [], messen = false, zonen = !!(e.plan && e.plan.b && e.plan.hw), wanneModus = false; if (!plan.kal) plan.kal = { ...KAL0 };
+    let werkzeug = decke ? "auslass" : "sd1", sel = null, verlauf = [], messen = false, zonen = !decke && !!(e.plan && e.plan.b && e.plan.hw), wanneModus = false; if (!plan.kal) plan.kal = { ...KAL0 };
     const merken = () => { verlauf.push(JSON.stringify(plan)); if (verlauf.length > 40) verlauf.shift(); };
     return new Promise((fertig) => {
       const d = document.createElement("div"); d.className = "pe"; document.body.appendChild(d);
-      d.innerHTML = `<div class="pe-top"><button class="btn sm" data-a="abbr">Abbrechen</button><span class="pe-wand">Wand: ${["", "1", "2", "3", "4", "5", "6"].map((w) => `<button data-w="${w}">${w || "–"}</button>`).join("")}</span>${e.wandDaten ? `<button class="btn sm" data-a="wmass">📐 Maße/Tür</button>` : `<button class="btn sm" data-a="mess">📏 Wand vermessen</button>`}<button class="btn sm" data-a="zonen">🧭 Zonen</button><button class="btn sm" data-a="undo">↶</button><button class="btn sm volt" data-a="ok">✔ Fertig</button></div>
-        <div class="pe-hilfe">1. Symbol unten wählen → 2. auf die ${e.wandDaten ? "Wand" : "Foto-Stelle"} tippen → 3. mit Finger/Stift verschieben. Antippen = Höhe, Licht-Gruppe, löschen.</div>
+      d.innerHTML = `<div class="pe-top"><button class="btn sm" data-a="abbr">Abbrechen</button>${decke ? `<span class="pe-titel">💡 Decke (von oben)</span><button class="btn sm" data-a="dmass">📐 Raummaße</button>` : `<span class="pe-wand">Wand: ${["", "1", "2", "3", "4", "5", "6"].map((w) => `<button data-w="${w}">${w || "–"}</button>`).join("")}</span>${e.wandDaten ? `<button class="btn sm" data-a="wmass">📐 Maße/Tür</button>` : `<button class="btn sm" data-a="mess">📏 Wand vermessen</button>`}<button class="btn sm" data-a="zonen">🧭 Zonen</button>`}<button class="btn sm" data-a="undo">↶</button><button class="btn sm volt" data-a="ok">✔ Fertig</button></div>
+        <div class="pe-hilfe">${decke ? "1. Lampe oder Möbel unten wählen → 2. in den Raum tippen → 3. verschieben. Lampe antippen = Name (z. B. Esstisch), Licht-Buchstabe, in die Raummitte." : `1. Symbol unten wählen → 2. auf die ${e.wandDaten ? "Wand" : "Foto-Stelle"} tippen → 3. mit Finger/Stift verschieben. Antippen = Höhe, Licht-Gruppe, löschen.`}</div>
         <div class="pe-mitte"><div class="pe-buehne"><div class="pe-wrap"><img src="${url}" alt=""><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"></svg></div></div>
           <div class="pe-zoom"><button data-z="1.4" title="Vergrößern">🔍＋</button><button data-z="0.714" title="Verkleinern">🔍−</button><button data-a="hand" title="Wand verschieben">✋</button><button data-a="symgr" title="Symbolgröße">⚪ ${(SYM_GR[einst().symGr] || SYM_GR.k)[1]}</button></div>
           <div class="pe-sel"></div></div>
-        <div class="pe-gr">${SYM_GRUPPEN.map((g) => `<button data-g="${esc(g)}">${esc(g)}</button>`).join("")}</div>
+        <div class="pe-gr">${(decke ? DECKE_GRUPPEN : SYM_GRUPPEN).map((g) => `<button data-g="${esc(g)}">${esc(g)}</button>`).join("")}</div>
         <div class="pe-pal"></div>`;
-      const svg = $("svg", d), selBox = $(".pe-sel", d); let gruppe = SYM_GRUPPEN[0];
+      const svg = $("svg", d), selBox = $(".pe-sel", d); let gruppe = decke ? "Licht" : SYM_GRUPPEN[0];
       // Wand so groß wie möglich + Zoom + Hand zum Verschieben
       const buehne = $(".pe-buehne", d), pimg = $(".pe-wrap img", d); let zoom = 1, hand = false;
       const passen = () => { const bw = buehne.clientWidth - 12, bh = buehne.clientHeight - 12; const basis = Math.max(120, Math.min(bw, bh * (W / H))); pimg.style.width = Math.round(basis * zoom) + "px"; buehne.classList.toggle("gross", zoom > 1.01); };
@@ -734,18 +944,18 @@
       $('[data-a="symgr"]', d).onclick = (ev) => { const e2 = einst(); const r = ["k", "m", "g"]; e2.symGr = r[(r.indexOf(e2.symGr || "k") + 1) % 3]; einstSpeichern(e2); ev.currentTarget.textContent = "⚪ " + SYM_GR[e2.symGr][1]; zeichne(); toast("Symbole: " + SYM_GR[e2.symGr][1]); };
       $('[data-a="hand"]', d).onclick = (ev) => { hand = !hand; svg.style.pointerEvents = hand ? "none" : ""; ev.currentTarget.classList.toggle("on", hand); toast(hand ? "✋ Wand verschieben – zum Einzeichnen nochmal ✋ tippen" : "✏️ Einzeichnen"); };
       const palette = () => {
-        $(".pe-pal", d).innerHTML = `<button data-t="stift" title="Stift">✏️<small>Stift / Kringel</small></button>` + SYM.filter((x) => x[5] === gruppe).map(([k, l, n, bg, fg]) => `<button data-t="${k}"><i style="background:${bg};color:${fg}">${esc(l)}</i><small>${esc(n)}</small></button>`).join("");
+        $(".pe-pal", d).innerHTML = `<button data-t="stift" title="Stift">✏️<small>Stift / Kringel</small></button>` + SYM.filter((x) => x[5] === gruppe).map(([k, l, n, bg, fg]) => `<button data-t="${k}">${istOe(k) ? `<i style="background:${bg};color:${fg}">${esc(l)}</i>` : `<i class="gl">${glyphIcon(k)}</i>`}<small>${esc(n)}</small></button>`).join("");
         $$("[data-g]", d).forEach((b) => b.classList.toggle("on", b.dataset.g === gruppe));
         $$("[data-t]", d).forEach((b) => (b.onclick = () => { werkzeug = b.dataset.t; sel = null; zeichne(); }));
       };
       const zeichne = () => {
         const k = plan.kal, sw = W * (messen ? 0.005 : 0.0025), fa = messen ? "#00e5ff" : "rgba(0,229,255,.55)";
-        const linien = !e.wandDaten && (messen || plan.b || plan.hw) ? `<g class="pe-kal">${[["l", k.l, "v"], ["r", k.r, "v"], ["o", k.o, "h"], ["u", k.u, "h"]].map(([n, v, a]) => (a === "v" ? `<line data-k="${n}" x1="${v * W}" y1="0" x2="${v * W}" y2="${H}" stroke="${fa}" stroke-width="${sw}" stroke-dasharray="${W * 0.012}"/>` : `<line data-k="${n}" x1="0" y1="${v * H}" x2="${W}" y2="${v * H}" stroke="${fa}" stroke-width="${sw}" stroke-dasharray="${W * 0.012}"/>`) + (messen ? (a === "v" ? `<circle cx="${v * W}" cy="${H / 2}" r="${W * 0.018}" fill="#00e5ff"/>` : `<circle cx="${W / 2}" cy="${v * H}" r="${W * 0.018}" fill="#00e5ff"/>`) : "")).join("")}${messen ? `<text x="${k.l * W + 8}" y="${H * 0.5 - W * 0.03}" font-size="${W * 0.022}" fill="#00e5ff" font-weight="800">Wandkante</text><text x="${W / 2}" y="${k.u * H - 8}" font-size="${W * 0.022}" fill="#00e5ff" font-weight="800" text-anchor="middle">Boden</text><text x="${W / 2}" y="${k.o * H + W * 0.03}" font-size="${W * 0.022}" fill="#00e5ff" font-weight="800" text-anchor="middle">Decke</text>` : ""}</g>` : "";
+        const linien = !e.wandDaten && !decke && (messen || plan.b || plan.hw) ? `<g class="pe-kal">${[["l", k.l, "v"], ["r", k.r, "v"], ["o", k.o, "h"], ["u", k.u, "h"]].map(([n, v, a]) => (a === "v" ? `<line data-k="${n}" x1="${v * W}" y1="0" x2="${v * W}" y2="${H}" stroke="${fa}" stroke-width="${sw}" stroke-dasharray="${W * 0.012}"/>` : `<line data-k="${n}" x1="0" y1="${v * H}" x2="${W}" y2="${v * H}" stroke="${fa}" stroke-width="${sw}" stroke-dasharray="${W * 0.012}"/>`) + (messen ? (a === "v" ? `<circle cx="${v * W}" cy="${H / 2}" r="${W * 0.018}" fill="#00e5ff"/>` : `<circle cx="${W / 2}" cy="${v * H}" r="${W * 0.018}" fill="#00e5ff"/>`) : "")).join("")}${messen ? `<text x="${k.l * W + 8}" y="${H * 0.5 - W * 0.03}" font-size="${W * 0.022}" fill="#00e5ff" font-weight="800">Wandkante</text><text x="${W / 2}" y="${k.u * H - 8}" font-size="${W * 0.022}" fill="#00e5ff" font-weight="800" text-anchor="middle">Boden</text><text x="${W / 2}" y="${k.o * H + W * 0.03}" font-size="${W * 0.022}" fill="#00e5ff" font-weight="800" text-anchor="middle">Decke</text>` : ""}</g>` : "";
         const wanneL = (messen && bad) || wanneModus ? (plan.wanne ? [plan.wanne.l, plan.wanne.r] : []).map((v) => `<line x1="${v * W}" y1="0" x2="${v * W}" y2="${H}" stroke="#ff9f1a" stroke-width="${W * 0.004}"/><circle cx="${v * W}" cy="${H * 0.7}" r="${W * 0.016}" fill="#ff9f1a"/>`).join("") : "";
-        svg.innerHTML = (zonen ? zonenSvg(plan, W, H, bad) : "") + linien + wanneL + (plan.striche || []).map((st) => `<polyline points="${st.map(([x, y]) => `${x * W},${y * H}`).join(" ")}" fill="none" stroke="#ff2d2d" stroke-width="${W * 0.006}" stroke-linecap="round" stroke-linejoin="round"/>`).join("") + plan.marks.filter((m) => istOe(m.t)).map((m) => oeSvg(plan, m, W, H, m.id === sel)).join("") + linealSvg(plan, W, H) + plan.marks.filter((m) => !istOe(m.t)).map((m) => symSvg(m, W, H, m.id === sel)).join("") + (sel && plan.marks.find((m) => m.id === sel) ? liveMass(plan, plan.marks.find((m) => m.id === sel), W, H) : "");
+        svg.innerHTML = (zonen ? zonenSvg(plan, W, H, bad) : "") + linien + wanneL + (plan.striche || []).map((st) => `<polyline points="${st.map(([x, y]) => `${x * W},${y * H}`).join(" ")}" fill="none" stroke="#ff2d2d" stroke-width="${W * 0.006}" stroke-linecap="round" stroke-linejoin="round"/>`).join("") + plan.marks.filter((m) => istOe(m.t)).map((m) => oeSvg(plan, m, W, H, m.id === sel)).join("") + linealSvg(plan, W, H) + plan.marks.filter((m) => !istOe(m.t)).sort((a, b) => istMb(b.t) - istMb(a.t)).map((m) => symSvg(m, W, H, m.id === sel, plan)).join("") + (sel && plan.marks.find((m) => m.id === sel) ? liveMass(plan, plan.marks.find((m) => m.id === sel), W, H) : "");
         $$("[data-t]", d).forEach((b) => b.classList.toggle("on", b.dataset.t === werkzeug));
         $$("[data-w]", d).forEach((b) => b.classList.toggle("on", b.dataset.w === wand));
-        if ($('[data-a="mess"]', d)) $('[data-a="mess"]', d).classList.toggle("volt", messen); $('[data-a="zonen"]', d).classList.toggle("volt", zonen);
+        if ($('[data-a="mess"]', d)) $('[data-a="mess"]', d).classList.toggle("volt", messen); if ($('[data-a="zonen"]', d)) $('[data-a="zonen"]', d).classList.toggle("volt", zonen);
         if (messen) {
           selBox.innerHTML = `<b>📏 Laser-Maße dieser Wand:</b> Breite <input class="pe-in" data-mf="b" inputmode="decimal" placeholder="z. B. 4,20" value="${mDE(plan.b)}"> m · Höhe <input class="pe-in" data-mf="hw" inputmode="decimal" placeholder="2,50" value="${mDE(plan.hw)}"> m<span class="muted" style="flex-basis:100%">Dann die blauen Linien auf Wandkanten links/rechts, Decke und Boden schieben. Fertig? Nochmal „📏“ tippen.</span>${bad ? `<span style="flex-basis:100%"><b>🛁 Bad:</b> <button data-a="wanne">${plan.wanne ? "Wanne/Dusche neu setzen" : "Wanne/Dusche markieren"}</button> <span class="muted">→ dann die 2 orangen Linien auf die Außenkanten von Wanne/Duschtasse schieben.</span></span>` : ""}`;
           const wb = $('[data-a="wanne"]', selBox); if (wb) wb.onclick = () => { merken(); plan.wanne = { l: 0.35, r: 0.65 }; zonen = true; zeichne(); };
@@ -756,7 +966,7 @@
         if (m && istOe(m.t)) {
           const fen = istFenster(m.t);
           const knoepfe = (feld, werte) => werte.map((v) => `<button data-of="${feld}" data-ov="${v}" class="${m[feld] === v ? "on" : ""}">${v}</button>`).join("");
-          selBox.innerHTML = `<b>${esc(SYMK[m.t][2])}</b> · <span class="pe-lage">↔ ${oeLinks(plan, m)} cm von links</span> <span class="muted">(mit dem Finger schieben)</span><button data-a="mdel" class="rot">🗑 Löschen</button>
+          selBox.innerHTML = `<b>${esc(SYMK[m.t][2].replace(/ \d+$/, ""))} ${m.b}</b> · <span class="pe-lage">↔ ${oeLinks(plan, m)} cm von links</span>${fen ? ` · <span class="pe-lage">↕ Brüstung ${m.br} cm</span>` : ""} <span class="muted">(mit dem Finger schieben)</span><button data-a="mdel" class="rot">🗑 Löschen</button>
             <div class="pe-gruppe">Breite: ${knoepfe("b", fen ? [60, 80, 100, 120, 150, 200, 250] : [70, 80, 90, 100, 120, 180])}<button data-a="oeig" data-f="b">✏️</button></div>
             <div class="pe-gruppe">Höhe: ${knoepfe("hh", fen ? [60, 100, 120, 130, 150, 200] : [201, 211, 220, 226])}<button data-a="oeig" data-f="hh">✏️</button>${fen ? ` · Brüstung: ${knoepfe("br", [0, 50, 80, 90, 100, 120])}<button data-a="oeig" data-f="br">✏️</button>` : ""}</div>
             <div class="pe-gruppe">Abstand von links genau: <button data-a="oeig" data-f="links">✏️ ${oeLinks(plan, m)} cm eintippen</button></div>`;
@@ -769,14 +979,33 @@
           $('[data-a="mdel"]', selBox).onclick = () => { merken(); plan.marks = plan.marks.filter((x) => x.id !== sel); sel = null; zeichne(); };
           return;
         }
+        if (m && decke) {
+          const licht = LICHT_T.includes(m.t);
+          const NAMEN = ["Decke Mitte", "Esstisch", "Sofa", "Couchtisch", "Bett", "Küche", "Insel", "Schreibtisch", "Spiegel", "Eingang"];
+          selBox.innerHTML = `<b>${esc(SYMK[m.t][2])}${m.name ? ` „${esc(m.name)}“` : ""}</b>${!istMb(m.t) && lg.links != null ? ` · <span class="pe-lage">↔ ${lg.links} cm von Wand 4</span> · <span class="pe-lage">↕ ${lg.hoehe} cm von Wand 1</span>` : ""}<button data-a="mitte">⊕ In die Raummitte</button><button data-a="mdel" class="rot">🗑 Löschen</button>
+            ${licht ? `<div class="pe-gruppe">Name: ${NAMEN.map((n) => `<button data-nm="${n}" class="${m.name === n ? "on" : ""}">${n}</button>`).join("")}<button data-a="nmeig">✏️ eigener</button>${m.name ? `<button data-nm="">–</button>` : ""}</div>` : ""}`;
+          $$("[data-nm]", selBox).forEach((b) => (b.onclick = () => { merken(); m.name = b.dataset.nm || undefined; zeichne(); }));
+          const ne = $('[data-a="nmeig"]', selBox); if (ne) ne.onclick = () => { const v = prompt("Name der Lampe (z. B. „über dem Esstisch“):", m.name || ""); if (v == null) return; merken(); m.name = v.trim() || undefined; zeichne(); };
+          $('[data-a="mitte"]', selBox).onclick = () => { merken(); const k = plan.kal || KAL0; m.x = (k.l + k.r) / 2; m.y = (k.o + k.u) / 2; if (LICHT_T.includes(m.t) && !m.name) m.name = "Decke Mitte"; zeichne(); };
+        } else
         selBox.innerHTML = m ? `<b>${esc(SYMK[m.t][2])}</b>${lg.links != null ? ` · <span class="pe-lage">↔ ${lg.links} cm von links</span>` : ""}${lg.hoehe != null ? ` · <span class="pe-lage">↕ ${lg.hoehe} cm über Boden</span> <button data-a="hset">als Höhe</button>` : ""} · Höhe: ${HOEHEN.map(([h, t]) => `<button data-h="${h}" class="${(m.h || "") === h ? "on" : ""}">${t}</button>`).join("")}<button data-a="mdel" class="rot">🗑 Löschen</button>` : "";
         $$("[data-h]", selBox).forEach((b) => (b.onclick = () => { merken(); m.h = b.dataset.h; if (e.wandDaten && m.h) m.y = yAusCm(plan, +m.h); zeichne(); }));
-        if (m) { const zp = zonenPruefung(plan, m, bad); if (zp.length) selBox.insertAdjacentHTML("beforeend", `<div class="pe-zone">${zp.map((x) => `<span class="${x.ok ? "z-ok" : "z-no"}">${x.t}</span>`).join("")}</div>`); }
+        if (m && !decke) { const zp = zonenPruefung(plan, m, bad); if (zp.length) selBox.insertAdjacentHTML("beforeend", `<div class="pe-zone">${zp.map((x) => `<span class="${x.ok ? "z-ok" : "z-no"}">${x.t}</span>`).join("")}</div>`); }
         if (m && (SCHALT_T.includes(m.t) || LICHT_T.includes(m.t))) {
           const gr = m.g ? lichtGruppen(p, e.raumId).find((x) => x.b === m.g) : null;
           // aktuelle (noch nicht gespeicherte) Zeichnung mitzählen
           let n = 0; if (m.g) { n = plan.marks.filter((x) => x.g === m.g && SCHALT_T.includes(x.t)).length; for (const e2 of p.eintraege) if (e2 !== e && e2.raumId === e.raumId && e2.plan) n += (e2.plan.marks || []).filter((x) => x.g === m.g && SCHALT_T.includes(x.t)).length; }
           selBox.insertAdjacentHTML("beforeend", `<div class="pe-gruppe">💡 ${LICHT_T.includes(m.t) ? "Diese Leuchte ist" : "Dieser Schalter schaltet"} Licht: ${GRUPPEN_BUCHST.map((b) => `<button data-gr="${b}" class="${m.g === b ? "on" : ""}" style="border-color:${GRUPPE_FARBE[b]}">${b}</button>`).join("")}<button data-gr="">–</button>${m.g ? ` <b>→ ${schaltungVon(n).art}</b> (${n} Schaltstelle${n === 1 ? "" : "n"}) <button data-a="ak">🔌 Anklemmplan</button>` : ` <span class="muted">Leuchte und ihre Schalter mit demselben Buchstaben verbinden.</span>`}</div>`);
+          if (m.g) {
+            const alle = [...plan.marks, ...p.eintraege.filter((e2) => e2 !== e && e2.raumId === e.raumId && e2.plan).flatMap((e2) => e2.plan.marks || [])].filter((x) => x.g === m.g);
+            const zahl = (t) => alle.filter((x) => x.t === t).length, hin = [];
+            if (n >= 2 && zahl("sch1") >= 1) hin.push(`⚠️ ${zahl("sch1")}× Ausschalter bei ${n} Schaltstellen für Licht ${m.g}: Für dieselbe Lampe von ${n} Stellen brauchst du ${n === 2 ? "2 Wechselschalter" : n === 3 ? "2 Wechsel- + 1 Kreuzschalter" : "Taster + Stromstoßschalter"}. Soll es eine andere Lampe sein? Dann einen anderen Buchstaben wählen.`);
+            if (n === 1 && zahl("schw") === 1) hin.push("ℹ️ Nur 1 Schaltstelle: Ein Ausschalter reicht. Der Wechselschalter geht aber auch.");
+            if (n >= 2 && zahl("dimmer") >= 1) hin.push(`🔆 Dimmer bei ${n} Stellen: ${n === 2 ? "Wechsel-Dimmer + 1 Wechselschalter" : "Tast-Dimmer mit Nebenstellen (Taster)"}. LED-geeigneten Dimmer nehmen.`);
+            if (decke && LICHT_T.includes(m.t)) { const so = schalterOrte(p, e, plan, m.g); selBox.insertAdjacentHTML("beforeend", `<div class="pe-schalter">🔘 <b>Licht ${m.g} wird geschaltet von:</b> ${so.length ? so.map(esc).join(" · ") : `<span class="muted">noch keinem Schalter. In der Wand-Skizze den Schalter antippen und auch <b>${m.g}</b> wählen.</span>`}</div>`); }
+            if (hin.length) selBox.insertAdjacentHTML("beforeend", `<div class="pe-hinweis">${hin.map((h) => `<div>${h}</div>`).join("")}<button data-a="sinfo">💡 Welche Schaltung?</button></div>`);
+            const si = $('[data-a="sinfo"]', selBox); if (si) si.onclick = () => anklemmDialog(artKey(n));
+          }
           $$("[data-gr]", selBox).forEach((b) => (b.onclick = () => { merken(); m.g = b.dataset.gr || undefined; zeichne(); }));
           const ak = $('[data-a="ak"]', selBox); if (ak) ak.onclick = () => anklemmDialog(artKey(n));
           void gr;
@@ -794,18 +1023,19 @@
         if (messen && bad && plan.wanne) { const dl = Math.abs(x - plan.wanne.l), dr = Math.abs(x - plan.wanne.r); if (Math.min(dl, dr) < 0.04) { merken(); linie = dl < dr ? "wl" : "wr"; return; } }
         if (messen) { const k = plan.kal; const ab = [["l", Math.abs(x - k.l)], ["r", Math.abs(x - k.r)], ["o", Math.abs(y - k.o)], ["u", Math.abs(y - k.u)]].sort((a, b) => a[1] - b[1])[0]; if (ab[1] < 0.08) { merken(); linie = ab[0]; } return; }
         const g = ev.target.closest("[data-m]");
-        if (g && werkzeug !== "stift") { merken(); sel = g.dataset.m; drag = plan.marks.find((m) => m.id === sel); zeichne(); return; }
+        const gm = g && plan.marks.find((m) => m.id === g.dataset.m);
+        if (g && werkzeug !== "stift" && !(gm && istMb(gm.t) && !istMb(werkzeug) && werkzeug !== sel)) { merken(); sel = g.dataset.m; drag = plan.marks.find((m) => m.id === sel); zeichne(); return; }
         if (werkzeug === "stift") { merken(); strich = [[x, y]]; plan.striche.push(strich); return; }
         if (istOe(werkzeug)) {
           if (!plan.b || !plan.hw) { toast("Für Türen/Fenster erst die Wandmaße: „📏 Wand vermessen“ (Breite + Höhe)"); messen = true; zeichne(); return; }
           merken(); const d0 = OE_DEF[werkzeug]; const m = { id: uid(), t: werkzeug, x, y: yAusCm(plan, 0), b: d0.b, hh: d0.hh, br: d0.br };
           plan.marks.push(m); sel = m.id; drag = m; zeichne(); return;
         }
-        merken(); const m = { id: uid(), t: werkzeug, x, y, h: (SYMK[werkzeug] || [])[6] || "" };
+        merken(); const m = { id: uid(), t: werkzeug, x, y, h: decke ? "" : (SYMK[werkzeug] || [])[6] || "" };
         if (e.wandDaten && m.h) m.y = yAusCm(plan, +m.h);
         const kam = e.wandDaten && (e.wandDaten.oeff || []).find((o) => { const lg = lage(plan, m); return o.art === "kamin" && lg.links != null && lg.links >= o.x - 10 && lg.links <= o.x + o.b + 10; });
         if (kam) setTimeout(() => toast("⚠️ Kamin/Schornstein: dort nicht schlitzen, bohren oder Dosen setzen – Leitung daneben führen"), 1600);
-        if (AUTO_T.includes(m.t)) { m.g = hauptGruppe(); const n = raumMarks().filter((x) => x.g === m.g && SCHALT_T.includes(x.t)).length + (SCHALT_T.includes(m.t) ? 1 : 0); if (SCHALT_T.includes(m.t)) toast(`💡 Licht ${m.g}: ${n} Schalter → ${schaltungVon(n).art}`); }
+        if (AUTO_T.includes(m.t)) { m.g = hauptGruppe(); const n = raumMarks().filter((x) => x.g === m.g && SCHALT_T.includes(x.t)).length + (SCHALT_T.includes(m.t) ? 1 : 0); if (SCHALT_T.includes(m.t)) toast(`💡 Licht ${m.g}: ${n} Schalter → ${schaltungVon(n).art}${n >= 2 && [...raumMarks(), m].some((x) => x.g === m.g && x.t === "sch1") ? " – dafür Wechselschalter nehmen!" : ""}`); }
         plan.marks.push(m); sel = m.id; drag = m; zeichne();
       });
       svg.addEventListener("pointermove", (ev) => {
@@ -818,21 +1048,30 @@
       svg.addEventListener("pointerup", los); svg.addEventListener("pointercancel", los);
       $$("[data-g]", d).forEach((b) => (b.onclick = () => { gruppe = b.dataset.g; palette(); zeichne(); }));
       palette();
-      $$("[data-w]", d).forEach((b) => (b.onclick = () => { wand = b.dataset.w; zeichne(); }));
+      let naechsteWand = null;
+      $$("[data-w]", d).forEach((b) => (b.onclick = () => {
+        // Wand-Skizze: andere Nummer = diese Wand speichern und zur anderen springen
+        if (e.wandDaten && b.dataset.w && b.dataset.w !== wand) { naechsteWand = b.dataset.w; $('[data-a="ok"]', d).onclick(); return; }
+        wand = b.dataset.w; zeichne();
+      }));
       $('[data-a="undo"]', d).onclick = () => { if (!verlauf.length) return; const alt = JSON.parse(verlauf.pop()); plan.marks = alt.marks; plan.striche = alt.striche; plan.kal = alt.kal; plan.wanne = alt.wanne; sel = null; zeichne(); };
       if ($('[data-a="mess"]', d)) $('[data-a="mess"]', d).onclick = () => { messen = !messen; sel = null; zeichne(); };
-      if ($('[data-a="wmass"]', d)) $('[data-a="wmass"]', d).onclick = async () => { e.plan = plan; const r = await wandDialog(p, e.raumId, e); if (!r) return; zu("neu"); };
-      $('[data-a="zonen"]', d).onclick = () => { if (!plan.b || !plan.hw) { toast("Erst „📏 Wand vermessen“: Breite + Höhe eintragen"); messen = true; zeichne(); return; } zonen = !zonen; zeichne(); };
-      const zu = (v) => { window.removeEventListener("resize", beiGroesse); d.remove(); URL.revokeObjectURL(url); fertig(v); };
+      if ($('[data-a="dmass"]', d)) $('[data-a="dmass"]', d).onclick = async () => { e.plan = plan; const r = await deckeDialog(p, e.raumId, e); if (!r) return; zu("neu"); };
+      if ($('[data-a="wmass"]', d)) $('[data-a="wmass"]', d).onclick = async () => { e.plan = plan; oeZurueck(e, plan); const r = await wandDialog(p, e.raumId, e); if (!r) return; zu("neu"); };
+      if ($('[data-a="zonen"]', d)) $('[data-a="zonen"]', d).onclick = () => { if (!plan.b || !plan.hw) { toast("Erst „📏 Wand vermessen“: Breite + Höhe eintragen"); messen = true; zeichne(); return; } zonen = !zonen; zeichne(); };
+      const zu = (v) => { window.removeEventListener("resize", beiGroesse); d.remove(); URL.revokeObjectURL(url); fertig(naechsteWand && v === true ? { wand: naechsteWand } : v); };
       $('[data-a="abbr"]', d).onclick = () => zu(false);
       $('[data-a="ok"]', d).onclick = async () => {
         plan.marks.forEach((m) => { const lg = lage(plan, m); m.links = lg.links; m.hBer = lg.hoehe; });
+        oeZurueck(e, plan);
         e.plan = plan; e.wand = wand;
         if (!plan.marks.length && !plan.striche.length) { if (e.planFotoId) await DB.fotoDel(e.planFotoId); delete e.plan; delete e.planFotoId; return zu(true); }
         const c = document.createElement("canvas"); c.width = bild.naturalWidth; c.height = bild.naturalHeight; const ctx = c.getContext("2d"); ctx.drawImage(bild, 0, 0);
         if (zonen && plan.b && plan.hw) { const zs = zonenSvg(plan, c.width, c.height, bad); if (zs) { const img2 = new Image(); img2.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${c.width} ${c.height}" width="${c.width}" height="${c.height}">${zs}</svg>`); await new Promise((r) => { img2.onload = img2.onerror = r; }); try { ctx.drawImage(img2, 0, 0); } catch (x) { /* egal */ } } }
         zeichneAufCanvas(ctx, plan, c.width, c.height);
-        const kopfT = [wand && "Wand " + wand, plan.b && `${mDE(plan.b)} m breit`, plan.hw && `${mDE(plan.hw)} m hoch`].filter(Boolean).join(" · ");
+        if (decke) { const gr = {}; plan.marks.filter((m) => m.g && LICHT_T.includes(m.t)).forEach((m) => { (gr[m.g] = gr[m.g] || []).push(m.name || SYMK[m.t][2]); }); const zeilen = Object.keys(gr).sort().map((g) => { const so = schalterOrte(p, e, plan, g); return `Licht ${g}: ${[...new Set(gr[g])].join(", ")} → ${so.length ? so.length + " Schalter (" + schaltungVon(so.length).art + ")" : "noch kein Schalter"}`; });
+          if (zeilen.length) { const fs = c.width * 0.016; ctx.font = `700 ${fs}px Inter, Arial, sans-serif`; ctx.textAlign = "left"; const bw = Math.max(...zeilen.map((z) => ctx.measureText(z).width)) + fs * 1.4; const y0 = fs * 1.6, x0 = c.width - bw; ctx.fillStyle = "rgba(0,0,0,.78)"; ctx.fillRect(x0, 0, bw, zeilen.length * fs * 1.5 + fs * 0.9); zeilen.forEach((z, i) => { ctx.fillStyle = GRUPPE_FARBE[z[6]] || "#fff"; ctx.fillText(z, x0 + fs * 0.7, y0 + i * fs * 1.5); }); } }
+        const kopfT = decke ? `Decke · ${mDE(plan.b)} × ${mDE(plan.hw)} m` : [wand && "Wand " + wand, plan.b && `${mDE(plan.b)} m breit`, plan.hw && `${mDE(plan.hw)} m hoch`].filter(Boolean).join(" · ");
         if (kopfT) { const r = c.width * 0.03; ctx.font = `800 ${r * 1.1}px Inter, Arial, sans-serif`; const tw = ctx.measureText(kopfT).width; ctx.fillStyle = "rgba(0,0,0,.65)"; ctx.fillRect(0, 0, tw + r * 1.4, r * 2.1); ctx.fillStyle = "#ffd23c"; ctx.textAlign = "left"; ctx.fillText(kopfT, r * 0.7, r * 1.45); }
         const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.85));
         const pid = e.planFotoId || uid(); delete urlCache[pid]; await DB.fotoPut({ id: pid, projektId: p.id, blob }); e.planFotoId = pid;
@@ -867,7 +1106,7 @@
       for (const [k, n] of Object.entries(rs.items)) { const g = gruppe(k); if (vergl[g]) vergl[g].s += n; }
       const GN = { sd: "Steckdosen", sch: "Schalter" };
       for (const [g, v] of Object.entries(vergl)) if (v.p !== v.s && (KAT[g] || GN[g])) w.push(`${GN[g] || KAT[g].n}: ${v.p} eingezeichnet, ${v.s} gesprochen`);
-      for (const e of p.eintraege) if (e.raumId === r.id && e.plan) for (const m of e.plan.marks || []) { const z = zonenPruefung(e.plan, m, istBad(r.name)).filter((x) => !x.ok && x.t.startsWith("⛔")); if (z.length) w.push(`${SYMK[m.t] ? SYMK[m.t][2] : m.t} (Wand ${e.wand || "?"}): ${z[0].t.replace("⛔ ", "")}`); }
+      for (const e of p.eintraege) if (e.raumId === r.id && e.plan && !e.deckeDaten) for (const m of e.plan.marks || []) { const z = zonenPruefung(e.plan, m, istBad(r.name)).filter((x) => !x.ok && x.t.startsWith("⛔")); if (z.length) w.push(`${SYMK[m.t] ? SYMK[m.t][2] : m.t} (Wand ${e.wand || "?"}): ${z[0].t.replace("⛔ ", "")}`); }
       const lg = lichtGruppen(p, r.id);
       const lgHtml = lg.length ? `<div class="pr-licht">${lg.map((x) => `<div><span class="badge" style="background:${GRUPPE_FARBE[x.b]};color:#111">Licht ${x.b}</span> ${x.lichter} Leuchte(n) · ${x.schalter} Schaltstelle(n) → <b>${x.art}</b> <button class="btn sm" data-ak="${artKey(x.schalter)}">🔌 Anklemmen</button>${x.lichter === 0 ? ' <span class="muted">· Leuchte an der Decke (nicht eingezeichnet)</span>' : ""}</div>`).join("")}</div>` : "";
       return `<li>${lgHtml ? "" : ""}<div class="row"><span class="badge" style="background:${r.farbe};color:#fff">${esc(r.name)}</span><span class="grow">${massText(rs.mass) || ""} ${Object.entries(rs.items).map(([k, q]) => `· ${q}× ${esc(KAT[k].n)}`).join(" ")} ${rs.frei.map((f) => `· ${f.menge}× ${esc(f.text)}`).join(" ")} · 📷 ${rs.fotos.length}</span></div>${lgHtml}${w.length ? `<div class="warn">⚠️ ${w.join(", ")}</div>` : `<div class="okk">✓ vollständig</div>`}</li>`; }).join("");
@@ -1004,7 +1243,7 @@
       return;
     }
     if (arg === "anklemmen") {
-      el.innerHTML = `<a href="#lernen">‹ Lernen</a><h1>🔌 Schaltungen anklemmen</h1><p class="muted">Vorher freischalten (5 Sicherheitsregeln). Klemmen-Aufdruck am Einsatz gilt (L/P, 1/2, ↑↓).</p>${["aus", "wechsel", "kreuz"].map((k) => `<div class="card ak-karte">${anklemmSvg(k)}</div>`).join("")}
+      el.innerHTML = `<a href="#lernen">‹ Lernen</a><h1>🔌 Schaltungen anklemmen</h1><p class="muted">Vorher freischalten (5 Sicherheitsregeln). Klemmen-Aufdruck am Einsatz gilt (L/P, 1/2, ↑↓).</p>${SCHALT_INFO}${["aus", "wechsel", "kreuz"].map((k) => `<div class="card ak-karte">${anklemmSvg(k)}</div>`).join("")}
         <div class="card"><h3>Merksätze</h3><ul><li>Der Schalter unterbricht immer <b>L</b>, nie N.</li><li><b>Wechsel:</b> L rein an Hauptklemme Schalter 1 – Hauptklemme Schalter 2 zur Leuchte – dazwischen 2 Korrespondierende.</li><li><b>Kreuz:</b> immer zwischen zwei Wechselschaltern; rein 1/2, raus 3/4.</li><li>Ab 4 Schaltstellen meist <b>Taster + Stromstoßschalter</b> (einfacher zu verdrahten).</li><li>Korrespondierende Adern beidseitig gleich farbig/beschriftet – spart Fehlersuche.</li></ul>
         <p>▶ <a href="${YT("Wechselschaltung anschließen")}" target="_blank" rel="noopener">Video: Wechselschaltung anschließen</a><br>▶ <a href="${YT("Kreuzschaltung anschließen")}" target="_blank" rel="noopener">Video: Kreuzschaltung anschließen</a></p></div>`;
       return;
