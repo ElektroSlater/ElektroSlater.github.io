@@ -192,3 +192,25 @@ input.fehlt { border: 2px solid var(--bad); background: rgba(255,107,74,.08); }
 .pe-gr button[data-g^="🚪"].on { background: var(--volt); color: var(--ink); }
 /* v24: Gruppen-Leiste bricht um statt zu scrollen – alle Gruppen immer sichtbar */
 .pe-gr { flex-wrap: wrap; overflow-x: visible; row-gap: 6px; }
+/* v28: Editor – Wand größer, Leisten kompakter */
+.pe-hilfe { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.pe-sel { height: clamp(58px, 14vh, 140px); }
+.pe-gr { padding: 6px 8px 0; gap: 5px; row-gap: 5px; }
+.pe-gr button { padding: 5px 10px; font-size: 12.5px; }
+.pe-pal { gap: 5px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
+.pe-pal button { width: 60px; padding: 4px 2px; font-size: 16px; border-radius: 9px; }
+.pe-pal i, .pe-pal i.gl { height: 26px; min-width: 26px; }
+.pe-pal i.gl svg { height: 26px; width: auto; }
+.pe-pal small { font-size: 9.5px; }
+/* iPad quer / breite Bildschirme: Wand links groß, Werkzeuge rechts */
+@media (min-width: 700px) and (min-aspect-ratio: 1/1) {
+  .pe { display: grid; grid-template-columns: 1fr 290px; grid-template-rows: auto auto 1fr auto; grid-template-areas: "top top" "buehne gr" "buehne pal" "buehne sel"; }
+  .pe-top { grid-area: top; } .pe-hilfe { display: none; }
+  .pe-mitte { display: contents; }
+  .pe-buehne { grid-area: buehne; }
+  .pe-gr { grid-area: gr; border-top: 0; border-left: 1px solid var(--line); padding-top: 8px; }
+  .pe-pal { grid-area: pal; flex-wrap: wrap; overflow-y: auto; overflow-x: hidden; align-content: flex-start; border-left: 1px solid var(--line); }
+  .pe-pal button { width: 64px; }
+  .pe-sel { grid-area: sel; height: auto; max-height: 42vh; border-left: 1px solid var(--line); background: var(--bg2); }
+  .pe-zoom { position: fixed; top: 64px; right: 300px; }
+}

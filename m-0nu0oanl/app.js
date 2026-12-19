@@ -248,6 +248,7 @@
   ];
   async function projektSeite(el, id) {
     const p = await DB.get(id); if (!p) { location.hash = "home"; return; }
+    if ((p.eintraege || []).some((e) => e.plan && e.planFotoId && (e.plan.symV || 0) < SYM_V)) { el.innerHTML = `<div class="card"><h3>🎨 Bilder werden mit den neuen Symbolen neu gezeichnet …</h3><p class="muted">Nur einmal, dauert ein paar Sekunden.</p></div>`; const n = await bilderErneuern(p); if (n) toast(`🎨 ${n} Bild${n > 1 ? "er" : ""} mit neuen Symbolen erneuert`); }
     projekt = p; if (!aktRaum || !p.raeume.find((r) => r.id === aktRaum)) aktRaum = p.aktRaum && p.raeume.find((r) => r.id === p.aktRaum) ? p.aktRaum : (p.raeume[0] || {}).id;
     const speichern = () => { p.aktRaum = aktRaum; p.geprueft = false; return DB.put(p); };
     const zeichne = async () => {
@@ -929,6 +930,54 @@
     e.plan = e.plan || { marks: [], striche: [] }; e.plan.b = w.b / 100; e.plan.hw = w.hw / 100; e.plan.kal = bild.kal; e.plan.bildV = 26;
     for (const o of fehlen) { o.id = o.id || uid(); const tuer = o.art === "tuer"; e.plan.marks.push({ id: uid(), oid: o.id, t: tuer ? (o.b >= 150 ? "oe_tuer2" : "oe_tuer") : "oe_fenster", x: xAusCm(e.plan, (o.x || 0) + o.b / 2), y: yAusCm(e.plan, tuer ? 0 : o.br || 0), b: o.b, hh: o.h || (tuer ? 201 : 130), br: tuer ? 0 : o.br || 0 }); }
   }
+  // Fertiges Bild (Foto + Symbole) zeichnen und speichern – auch zum Erneuern alter Bilder mit neuen Symbolen
+  async function planBacken(p, e, bild, plan, wand, zonen, decke, bad) {
+    const c = document.createElement("canvas"); c.width = bild.naturalWidth; c.height = bild.naturalHeight; const ctx = c.getContext("2d"); ctx.drawImage(bild, 0, 0);
+    if (zonen && plan.b && plan.hw) { const zs = zonenSvg(plan, c.width, c.height, bad); if (zs) { const img2 = new Image(); img2.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${c.width} ${c.height}" width="${c.width}" height="${c.height}">${zs}</svg>`); await new Promise((r) => { img2.onload = img2.onerror = r; }); try { ctx.drawImage(img2, 0, 0); } catch (x) { /* egal */ } } }
+    zeichneAufCanvas(ctx, plan, c.width, c.height);
+    if (decke) { const gr = {}; plan.marks.filter((m) => m.g && LICHT_T.includes(m.t)).forEach((m) => { (gr[m.g] = gr[m.g] || []).push(m.name || SYMK[m.t][2]); }); const zeilen = Object.keys(gr).sort().map((g) => { const so = schalterOrte(p, e, plan, g); return `Licht ${g}: ${[...new Set(gr[g])].join(", ")} → ${so.length ? so.length + " Schalter (" + schaltungVon(so.length).art + ")" : "noch kein Schalter"}`; });
+      if (zeilen.length) { const fs = c.width * 0.016; ctx.font = `700 ${fs}px Inter, Arial, sans-serif`; ctx.textAlign = "left"; const bw = Math.max(...zeilen.map((z) => ctx.measureText(z).width)) + fs * 1.4; const y0 = fs * 1.6, x0 = c.width - bw; ctx.fillStyle = "rgba(0,0,0,.78)"; ctx.fillRect(x0, 0, bw, zeilen.length * fs * 1.5 + fs * 0.9); zeilen.forEach((z, i) => { ctx.fillStyle = GRUPPE_FARBE[z[6]] || "#fff"; ctx.fillText(z, x0 + fs * 0.7, y0 + i * fs * 1.5); }); } }
+    const kopfT = decke ? `Decke · ${mDE(plan.b)} × ${mDE(plan.hw)} m` : [wand && "Wand " + wand, plan.b && `${mDE(plan.b)} m breit`, plan.hw && `${mDE(plan.hw)} m hoch`].filter(Boolean).join(" · ");
+    if (kopfT) { const r = c.width * 0.03; ctx.font = `800 ${r * 1.1}px Inter, Arial, sans-serif`; const tw = ctx.measureText(kopfT).width; ctx.fillStyle = "rgba(0,0,0,.65)"; ctx.fillRect(0, 0, tw + r * 1.4, r * 2.1); ctx.fillStyle = "#ffd23c"; ctx.textAlign = "left"; ctx.fillText(kopfT, r * 0.7, r * 1.45); }
+    const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.85));
+    const pid = e.planFotoId || uid(); delete urlCache[pid]; await DB.fotoPut({ id: pid, projektId: p.id, blob }); e.planFotoId = pid;
+    plan.symV = SYM_V;
+  }
+  const SYM_V = 28;
+  // Normhöhen (DIN 18015-3): eigene Vorgabe des Symbols, sonst Steckdosen-Linie 30 / Schalter-Linie 105 – nächstgelegene gewinnt
+  function hoeheZiel(t, h, max) {
+    const std = +((SYMK[t] || [])[6] || 0); const ziele = [...new Set([std, 30, 105].filter((v) => v > 0))];
+    let best = null; for (const v of ziele) if (Math.abs(h - v) <= max && (best == null || Math.abs(h - v) < Math.abs(h - best))) best = v; return best;
+  }
+  function normHoehen(plan) {
+    for (const m of plan.marks || []) {
+      if (!m.h || istOe(m.t)) continue; const std = +((SYMK[m.t] || [])[6] || 0); let ist = +m.h;
+      // Reparatur Version 27: Schalter 105 → 115, Klingel 130 → 115, Wallbox 120 → 105 zurück auf die Vorgabe
+      if ((plan.symV || 0) < 28 && (ist === 115 || ist === 105) && std && std !== ist && Math.abs(std - ist) <= 15) ist = std;
+      const z = hoeheZiel(m.t, ist, 15); const neu = z != null ? z : ist;
+      if (String(neu) !== String(m.h)) { m.h = String(neu); m.y = yAusCm(plan, neu); }
+    }
+  }
+  // Ältere Einzeichnungen: Bild mit den aktuellen Symbolen neu zeichnen (Normhöhen einrasten inklusive)
+  async function bilderErneuern(p) {
+    let n = 0;
+    for (const e of p.eintraege || []) {
+      if (!e.plan || !e.planFotoId || !e.fotoId || (e.plan.symV || 0) >= SYM_V) continue;
+      try {
+        if (e.wandDaten) await oeMigrieren(p, e);
+        const f = await DB.foto(e.fotoId); if (!f) continue;
+        const url = URL.createObjectURL(f.blob); const bild = new Image(); bild.src = url; await new Promise((r) => { bild.onload = bild.onerror = r; });
+        const plan = e.plan, decke = !!e.deckeDaten; if (decke) plan.decke = true;
+        if (e.wandDaten && plan.hw) normHoehen(plan);
+        plan.marks.forEach((m) => { const lg = lage(plan, m); m.links = lg.links; m.hBer = lg.hoehe; });
+        const bad = istBad((p.raeume.find((r) => r.id === e.raumId) || {}).name);
+        await planBacken(p, e, bild, plan, e.wand || '', !decke && !!(plan.b && plan.hw), decke, bad);
+        URL.revokeObjectURL(url); n++;
+      } catch (err) { console.warn('Bild erneuern', err); }
+    }
+    if (n) await DB.put(p);
+    return n;
+  }
   async function planEditor(p, e) {
     try { await oeMigrieren(p, e); } catch (err) { console.warn("Migration Tür/Fenster", err); }
     const f = await DB.foto(e.fotoId); if (!f) return false;
@@ -938,7 +987,7 @@
     const decke = !!e.deckeDaten; if (decke) { plan.decke = true; if (!plan.b) { plan.b = e.deckeDaten.l / 100; plan.hw = e.deckeDaten.b / 100; plan.kal = e.deckeDaten.kal; } }
     const bad = istBad((p.raeume.find((r) => r.id === e.raumId) || {}).name);
     // Vorhandene Teile, die knapp neben der Standardhöhe sitzen (z. B. 100 statt 105, 25 statt 30), einrasten
-    if (e.wandDaten && plan.hw) for (const m of plan.marks || []) { if (!m.h || istOe(m.t)) continue; const std = +((SYMK[m.t] || [])[6] || 0); const ist = +m.h; const z = [...new Set([std, 30, 105, 115].filter((v) => v > 0))].find((v) => v !== ist && Math.abs(ist - v) <= 15); if (z != null) { m.h = String(z); m.y = yAusCm(plan, z); } }
+    if (e.wandDaten && plan.hw) normHoehen(plan);
     let werkzeug = (plan.marks || []).length ? "zeiger" : decke ? "auslass" : "sd1", sel = null, verlauf = [], messen = false, zonen = !decke && !!(e.plan && e.plan.b && e.plan.hw), wanneModus = false; if (!plan.kal) plan.kal = { ...KAL0 };
     const merken = () => { verlauf.push(JSON.stringify(plan)); if (verlauf.length > 40) verlauf.shift(); };
     return new Promise((fertig) => {
@@ -1066,8 +1115,8 @@
       svg.addEventListener("pointermove", (ev) => {
         if (linie) { const [x, y] = pos(ev); if (linie === "wl") plan.wanne.l = x; else if (linie === "wr") plan.wanne.r = x; else plan.kal[linie] = linie === "l" || linie === "r" ? x : y; zeichne(); return; }
         if (!drag && !strich) return; const [x, y] = pos(ev); bewegt = true;
-        if (drag && istOe(drag.t)) { drag.x = x; if (istFenster(drag.t) && plan.hw) { const k = plan.kal || KAL0; const mitteCm = ((k.u - y) / (k.u - k.o)) * plan.hw * 100; drag.br = Math.max(0, Math.round((mitteCm - drag.hh / 2) / 5) * 5); } zeichne(); return; }
-        if (drag) { drag.x = x; drag.y = y; if (e.wandDaten && plan.hw) { const lg = lage(plan, drag); if (lg.hoehe != null && drag.h) { let hc = Math.max(0, Math.round(lg.hoehe / 5) * 5); const std = +((SYMK[drag.t] || [])[6] || 0); const ziele = [...new Set([std, 30, 105, 115].filter((v) => v > 0))]; const z = ziele.find((v) => Math.abs(lg.hoehe - v) <= 25); if (z != null) { hc = z; drag.y = yAusCm(plan, z); } drag.h = String(hc); } } zeichne(); } else { strich.push([x, y]); zeichne(); }
+        if (drag && istOe(drag.t)) { drag.x = x; if (istFenster(drag.t) && plan.hw) { const k = plan.kal || KAL0; const mitteCm = ((k.u - y) / (k.u - k.o)) * plan.hw * 100; drag.br = Math.max(0, Math.round((mitteCm - drag.hh / 2) / 5) * 5); if (Math.abs(drag.br - 90) <= 15) drag.br = 90; } zeichne(); return; }
+        if (drag) { drag.x = x; drag.y = y; if (e.wandDaten && plan.hw) { const lg = lage(plan, drag); if (lg.hoehe != null && drag.h) { let hc = Math.max(0, Math.round(lg.hoehe / 5) * 5); const z = hoeheZiel(drag.t, lg.hoehe, 25); if (z != null) { hc = z; drag.y = yAusCm(plan, z); } drag.h = String(hc); } } zeichne(); } else { strich.push([x, y]); zeichne(); }
       });
       const los = () => { linie = null; drag = null; if (strich && strich.length < 2) plan.striche.pop(); strich = null; };
       svg.addEventListener("pointerup", los); svg.addEventListener("pointercancel", los);
@@ -1091,15 +1140,7 @@
         oeZurueck(e, plan);
         e.plan = plan; e.wand = wand;
         if (!plan.marks.length && !plan.striche.length) { if (e.planFotoId) await DB.fotoDel(e.planFotoId); delete e.plan; delete e.planFotoId; return zu(true); }
-        const c = document.createElement("canvas"); c.width = bild.naturalWidth; c.height = bild.naturalHeight; const ctx = c.getContext("2d"); ctx.drawImage(bild, 0, 0);
-        if (zonen && plan.b && plan.hw) { const zs = zonenSvg(plan, c.width, c.height, bad); if (zs) { const img2 = new Image(); img2.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${c.width} ${c.height}" width="${c.width}" height="${c.height}">${zs}</svg>`); await new Promise((r) => { img2.onload = img2.onerror = r; }); try { ctx.drawImage(img2, 0, 0); } catch (x) { /* egal */ } } }
-        zeichneAufCanvas(ctx, plan, c.width, c.height);
-        if (decke) { const gr = {}; plan.marks.filter((m) => m.g && LICHT_T.includes(m.t)).forEach((m) => { (gr[m.g] = gr[m.g] || []).push(m.name || SYMK[m.t][2]); }); const zeilen = Object.keys(gr).sort().map((g) => { const so = schalterOrte(p, e, plan, g); return `Licht ${g}: ${[...new Set(gr[g])].join(", ")} → ${so.length ? so.length + " Schalter (" + schaltungVon(so.length).art + ")" : "noch kein Schalter"}`; });
-          if (zeilen.length) { const fs = c.width * 0.016; ctx.font = `700 ${fs}px Inter, Arial, sans-serif`; ctx.textAlign = "left"; const bw = Math.max(...zeilen.map((z) => ctx.measureText(z).width)) + fs * 1.4; const y0 = fs * 1.6, x0 = c.width - bw; ctx.fillStyle = "rgba(0,0,0,.78)"; ctx.fillRect(x0, 0, bw, zeilen.length * fs * 1.5 + fs * 0.9); zeilen.forEach((z, i) => { ctx.fillStyle = GRUPPE_FARBE[z[6]] || "#fff"; ctx.fillText(z, x0 + fs * 0.7, y0 + i * fs * 1.5); }); } }
-        const kopfT = decke ? `Decke · ${mDE(plan.b)} × ${mDE(plan.hw)} m` : [wand && "Wand " + wand, plan.b && `${mDE(plan.b)} m breit`, plan.hw && `${mDE(plan.hw)} m hoch`].filter(Boolean).join(" · ");
-        if (kopfT) { const r = c.width * 0.03; ctx.font = `800 ${r * 1.1}px Inter, Arial, sans-serif`; const tw = ctx.measureText(kopfT).width; ctx.fillStyle = "rgba(0,0,0,.65)"; ctx.fillRect(0, 0, tw + r * 1.4, r * 2.1); ctx.fillStyle = "#ffd23c"; ctx.textAlign = "left"; ctx.fillText(kopfT, r * 0.7, r * 1.45); }
-        const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.85));
-        const pid = e.planFotoId || uid(); delete urlCache[pid]; await DB.fotoPut({ id: pid, projektId: p.id, blob }); e.planFotoId = pid;
+        await planBacken(p, e, bild, plan, wand, zonen, decke, bad);
         toast(`✏️ Gespeichert: ${planText(e)}`); zu(true);
       };
       zeichne();
@@ -1328,7 +1369,7 @@
   function einstSeite(el) {
     const e = einst();
     const pb = preiseBuero(), kb = kundenBuero();
-    el.innerHTML = `<h1>⚙️ Einstellungen</h1><p class="muted" style="margin-top:-6px">App-Version <b>27</b> (19.12.2026) – steht hier eine kleinere Zahl: App ganz schließen und neu öffnen.</p><div class="card"><h3>💶 Preise fürs Schnell-Angebot</h3><p class="muted">${pb ? `Aus deinem Büro, Stand ${dDE(kb.stand)} · Anfahrt ${eur(pb.anfahrt)} · ${pb.kleinunternehmer ? "Kleinunternehmer (keine USt)" : "mit 19 % USt"}.` : "Noch keine Preise auf diesem Gerät."} Preise änderst du am Mac (Einstellungen → Preise). Sie kommen mit „🔄 Kunden aus dem Büro laden“ – privat über deine iCloud, nicht übers Internet.</p></div>
+    el.innerHTML = `<h1>⚙️ Einstellungen</h1><p class="muted" style="margin-top:-6px">App-Version <b>28</b> (19.12.2026) – steht hier eine kleinere Zahl: App ganz schließen und neu öffnen.</p><div class="card"><h3>💶 Preise fürs Schnell-Angebot</h3><p class="muted">${pb ? `Aus deinem Büro, Stand ${dDE(kb.stand)} · Anfahrt ${eur(pb.anfahrt)} · ${pb.kleinunternehmer ? "Kleinunternehmer (keine USt)" : "mit 19 % USt"}.` : "Noch keine Preise auf diesem Gerät."} Preise änderst du am Mac (Einstellungen → Preise). Sie kommen mit „🔄 Kunden aus dem Büro laden“ – privat über deine iCloud, nicht übers Internet.</p></div>
       <div class="card"><h3>🔒 PIN</h3><p class="muted">Die App fragt beim Öffnen und nach ${SPERR_MIN} Minuten Pause nach deiner PIN.</p><button class="btn" data-a="pinneu">PIN ändern</button></div>
       <div class="card"><label class="row"><input type="checkbox" data-e="sprache"> App sagt nach jeder Ansage, was sie gespeichert hat</label></div>
       <div class="card"><h3>Gut zu wissen</h3><p class="muted">Alle Aufmaße und Fotos bleiben nur auf diesem Gerät, bis du sie ans Büro sendest. Die App funktioniert ohne Internet. Speicher: <span class="spe">…</span></p></div>`;
