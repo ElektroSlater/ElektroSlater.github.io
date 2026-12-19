@@ -1003,7 +1003,9 @@
       // Wand so groß wie möglich + Zoom + Hand zum Verschieben
       const buehne = $(".pe-buehne", d), pimg = $(".pe-wrap img", d); let zoom = 1, hand = false;
       const passen = () => { const bw = buehne.clientWidth - 12, bh = buehne.clientHeight - 12; const basis = Math.max(120, Math.min(bw, bh * (W / H))); pimg.style.width = Math.round(basis * zoom) + "px"; buehne.classList.toggle("gross", zoom > 1.01); };
-      const beiGroesse = () => passen(); window.addEventListener("resize", beiGroesse); setTimeout(passen, 0);
+      // Beim Drehen des iPads mehrfach neu einpassen (iOS meldet die neue Größe manchmal verspätet)
+      const beiGroesse = () => { passen(); setTimeout(passen, 120); setTimeout(passen, 450); }; window.addEventListener("resize", beiGroesse); window.addEventListener("orientationchange", beiGroesse); setTimeout(passen, 0);
+      if (window.ResizeObserver) { let rw = 0, rh = 0; new ResizeObserver(() => { const w = buehne.clientWidth, h = buehne.clientHeight; if (Math.abs(w - rw) > 2 || Math.abs(h - rh) > 2) { rw = w; rh = h; passen(); } }).observe(buehne); }
       $$("[data-z]", d).forEach((b) => (b.onclick = () => { zoom = Math.min(4, Math.max(1, zoom * +b.dataset.z)); if (zoom < 1.05) zoom = 1; passen(); }));
       $('[data-a="symgr"]', d).onclick = (ev) => { const e2 = einst(); const r = ["k", "m", "g"]; e2.symGr = r[(r.indexOf(e2.symGr || "k") + 1) % 3]; einstSpeichern(e2); ev.currentTarget.textContent = "⚪ " + SYM_GR[e2.symGr][1]; zeichne(); toast("Symbole: " + SYM_GR[e2.symGr][1]); };
       $('[data-a="hand"]', d).onclick = (ev) => { hand = !hand; svg.style.pointerEvents = hand ? "none" : ""; ev.currentTarget.classList.toggle("on", hand); toast(hand ? "🔍↔ Ansicht verschieben – Teile sind jetzt gesperrt. Zum Weiterarbeiten nochmal 🔍↔ tippen" : "✏️ Einzeichnen / Verschieben"); };
@@ -1133,7 +1135,7 @@
       if ($('[data-a="dmass"]', d)) $('[data-a="dmass"]', d).onclick = async () => { e.plan = plan; const r = await deckeDialog(p, e.raumId, e); if (!r) return; zu("neu"); };
       if ($('[data-a="wmass"]', d)) $('[data-a="wmass"]', d).onclick = async () => { e.plan = plan; oeZurueck(e, plan); const r = await wandDialog(p, e.raumId, e); if (!r) return; zu("neu"); };
       if ($('[data-a="zonen"]', d)) $('[data-a="zonen"]', d).onclick = () => { if (!plan.b || !plan.hw) { toast("Erst „📏 Wand vermessen“: Breite + Höhe eintragen"); messen = true; zeichne(); return; } zonen = !zonen; zeichne(); };
-      const zu = (v) => { window.removeEventListener("resize", beiGroesse); d.remove(); URL.revokeObjectURL(url); fertig(naechsteWand && v === true ? { wand: naechsteWand } : v); };
+      const zu = (v) => { window.removeEventListener("resize", beiGroesse); window.removeEventListener("orientationchange", beiGroesse); d.remove(); URL.revokeObjectURL(url); fertig(naechsteWand && v === true ? { wand: naechsteWand } : v); };
       $('[data-a="abbr"]', d).onclick = () => zu(false);
       $('[data-a="ok"]', d).onclick = async () => {
         plan.marks.forEach((m) => { const lg = lage(plan, m); m.links = lg.links; m.hBer = lg.hoehe; });
@@ -1369,7 +1371,7 @@
   function einstSeite(el) {
     const e = einst();
     const pb = preiseBuero(), kb = kundenBuero();
-    el.innerHTML = `<h1>⚙️ Einstellungen</h1><p class="muted" style="margin-top:-6px">App-Version <b>28</b> (19.12.2026) – steht hier eine kleinere Zahl: App ganz schließen und neu öffnen.</p><div class="card"><h3>💶 Preise fürs Schnell-Angebot</h3><p class="muted">${pb ? `Aus deinem Büro, Stand ${dDE(kb.stand)} · Anfahrt ${eur(pb.anfahrt)} · ${pb.kleinunternehmer ? "Kleinunternehmer (keine USt)" : "mit 19 % USt"}.` : "Noch keine Preise auf diesem Gerät."} Preise änderst du am Mac (Einstellungen → Preise). Sie kommen mit „🔄 Kunden aus dem Büro laden“ – privat über deine iCloud, nicht übers Internet.</p></div>
+    el.innerHTML = `<h1>⚙️ Einstellungen</h1><p class="muted" style="margin-top:-6px">App-Version <b>29</b> (19.12.2026) – steht hier eine kleinere Zahl: App ganz schließen und neu öffnen.</p><div class="card"><h3>💶 Preise fürs Schnell-Angebot</h3><p class="muted">${pb ? `Aus deinem Büro, Stand ${dDE(kb.stand)} · Anfahrt ${eur(pb.anfahrt)} · ${pb.kleinunternehmer ? "Kleinunternehmer (keine USt)" : "mit 19 % USt"}.` : "Noch keine Preise auf diesem Gerät."} Preise änderst du am Mac (Einstellungen → Preise). Sie kommen mit „🔄 Kunden aus dem Büro laden“ – privat über deine iCloud, nicht übers Internet.</p></div>
       <div class="card"><h3>🔒 PIN</h3><p class="muted">Die App fragt beim Öffnen und nach ${SPERR_MIN} Minuten Pause nach deiner PIN.</p><button class="btn" data-a="pinneu">PIN ändern</button></div>
       <div class="card"><label class="row"><input type="checkbox" data-e="sprache"> App sagt nach jeder Ansage, was sie gespeichert hat</label></div>
       <div class="card"><h3>Gut zu wissen</h3><p class="muted">Alle Aufmaße und Fotos bleiben nur auf diesem Gerät, bis du sie ans Büro sendest. Die App funktioniert ohne Internet. Speicher: <span class="spe">…</span></p></div>`;

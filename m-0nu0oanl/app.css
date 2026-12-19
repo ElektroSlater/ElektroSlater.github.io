@@ -214,3 +214,7 @@ input.fehlt { border: 2px solid var(--bad); background: rgba(255,107,74,.08); }
   .pe-sel { grid-area: sel; height: auto; max-height: 42vh; border-left: 1px solid var(--line); background: var(--bg2); }
   .pe-zoom { position: fixed; top: 64px; right: 300px; }
 }
+/* v29: Kopfleiste bricht um – „Fertig“ immer ganz sichtbar; Wand bleibt im Rahmen */
+.pe-top { flex-wrap: wrap; overflow-x: visible; row-gap: 6px; }
+.pe-buehne:not(.gross) .pe-wrap { max-width: 100%; }
+.pe-buehne:not(.gross) .pe-wrap img { max-width: 100%; }
