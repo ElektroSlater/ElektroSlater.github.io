@@ -176,8 +176,46 @@
     const [name, arg] = (location.hash.slice(1) || "home").split("/");
     $$(".top nav a").forEach((a) => a.classList.toggle("on", a.dataset.n === name || (name === "projekt" && a.dataset.n === "home") || (name === "pruefen" && a.dataset.n === "home")));
     const main = $("#main"); main.innerHTML = ""; window.scrollTo(0, 0); $$(".unten").forEach((x) => x.remove());
-    const v = { home, projekt: projektSeite, pruefen: pruefSeite, lernen, hilfe, einst: einstSeite, sicher: sicherSeite }[name] || home;
+    const v = { home, projekt: projektSeite, pruefen: pruefSeite, lernen, hilfe, einst: einstSeite, sicher: sicherSeite, geraete: geraeteListe }[name] || (GER.seiten[name] ? (x, a) => geraetSeite(x, name, a) : home);
+    $$(".top nav a").forEach((a) => a.dataset.n === "geraete" && a.classList.toggle("on", name === "geraete" || !!GER.seiten[name]));
     await v(main, arg ? decodeURIComponent(arg) : undefined);
+  }
+
+  // ---------- Geräte-Anleitungen (aus der Büro-App, geraete.js) ----------
+  const GER = { seiten: {} };
+  window.App = { esc, register: (n, v) => (GER.seiten[n] = v), refresh: () => route(), all: () => [], get: () => null, settings: () => ({ geraet: {}, firma: {}, steuer: {} }), kundeName: () => "", toast: (t) => alert(t), go: (h) => (location.hash = h), eur: (n) => String(n), dDE: (d) => dDE(d) };
+  const GERAETE = [
+    ["duspol", "⚡", "Spannungsprüfer DUSPOL", "Spannung, Phase, FI, Drehfeld, Durchgang"],
+    ["anleitung", "📟", "METRALINE MF", "Prüfgerät einstellen und messen"],
+    ["echeck", "✅", "E-Check Schritt für Schritt", "Alle Messungen mit dem METRALINE"],
+    ["peaktech", "📡", "Leitungssucher PeakTech", "Leitung, Sicherung, Kabelbruch finden"],
+    ["ortung", "🔍", "Wand-Scanner (D-tect)", "Rohre, Holz und Leitungen orten"],
+    ["fehlersuche", "🕵️", "Fehlersuche", "FI fliegt raus? So findest du den Fehler"],
+    ["bx4", "📌", "Hilti BX 4", "Nägel und Zubehör"],
+  ];
+  function geraeteListe(el) {
+    el.innerHTML = `<h1>🧰 Geräte-Anleitungen</h1><p class="muted">Zum Nachlesen vor Ort. Geht auch ohne Internet, nur die Videos brauchen Empfang.</p><div class="kacheln">${GERAETE.filter(([n]) => GER.seiten[n]).map(([n, i, t, s]) => `<a class="kachel" href="#${n}"><span>${i}</span><b>${t}</b><small>${s}</small></a>`).join("")}</div>`;
+  }
+  function bildGross(b) {
+    const r = b.getBoundingClientRect(); const d = document.createElement("div"); d.className = "gross" + (r.width > r.height * 1.1 ? " quer" : "");
+    d.innerHTML = `<div></div><button>✕ Schließen</button>`;
+    const k = b.cloneNode(true); ["style", "class", "width", "height"].forEach((x) => k.removeAttribute(x)); d.firstChild.append(k);
+    const zu = () => { d.remove(); window.removeEventListener("hashchange", zu); };
+    d.onclick = zu; window.addEventListener("hashchange", zu); document.body.append(d);
+  }
+  async function geraetSeite(el, name, arg) {
+    el.innerHTML = `<a href="#geraete">‹ Alle Geräte</a><div class="geraete"></div>`;
+    const g = $(".geraete", el); await GER.seiten[name].render(g, arg);
+    // Links auf Seiten, die es nur im Büro gibt, ausblenden
+    const putzen = () => { $$("img", g).forEach((x) => { x.hidden = true; }); $$('[data-a="pdf"]', g).forEach((x) => (x.hidden = true)); $$('a[href^="#"]', g).forEach((a) => { const z = a.getAttribute("href").slice(1).split("/")[0]; if (z && !GER.seiten[z]) a.hidden = true; }); };
+    const tipp = () => $$("svg", g).forEach((b) => {
+      if (b.dataset.gr || b.closest("a, button") || b.parentElement.closest("svg")) return;
+      b.dataset.gr = 1; if (b.getBoundingClientRect().width < 200) return;
+      b.classList.add("gross-ok"); b.addEventListener("click", () => bildGross(b));
+      b.insertAdjacentHTML("afterend", `<small class="gross-tipp">🔍 Antippen für großes Bild</small>`);
+    });
+    const alles = () => { putzen(); tipp(); };
+    alles(); new MutationObserver(alles).observe(g, { childList: true, subtree: true });
   }
 
   // ---------- Start ----------
@@ -186,6 +224,7 @@
     const kb = kundenBuero();
     el.innerHTML = `<h1>Guten Tag 👋</h1><p class="muted">Aufmaß beim Kunden – Raum für Raum per Sprache, mit Fotos. Danach schickst du alles ans Büro.</p>
       <div class="kacheln"><a class="kachel volt" href="#" data-a="neu"><span>📐</span><b>Neues Aufmaß</b><small>Kunde wählen, los geht's</small></a>
+      <a class="kachel" href="#geraete"><span>🧰</span><b>Geräte-Anleitungen</b><small>Duspol, METRALINE, PeakTech …</small></a>
       <a class="kachel" href="#lernen"><span>📚</span><b>Lernen</b><small>Karteikarten & Quiz</small></a>
       <a class="kachel sicher" href="#sicher"><span>⚡</span><b>Vor dem Arbeiten</b><small>Freischalten – Checkliste, 2 Minuten</small></a></div>
       <div class="card"><h3>Meine Aufmaße</h3>${liste.length ? `<ul class="liste">${liste.map((p) => `<li><a href="#projekt/${p.id}"><div><b>${esc(p.kunde.name || "Ohne Namen")}</b><small>${dDE(p.datum)} · ${p.raeume.length} Räume · ${p.eintraege.length} Einträge</small></div>${p.gesendet ? '<span class="badge ok">✓ im Büro</span>' : '<span class="badge warn">noch nicht gesendet</span>'}</a></li>`).join("")}</ul>` : `<p class="muted">Noch keins. Tippe auf „Neues Aufmaß“.</p>`}</div>

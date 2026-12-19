@@ -249,3 +249,17 @@ input.fehlt { border: 2px solid var(--bad); background: rgba(255,107,74,.08); }
   .pe.sel-mehr::after { left: calc((100% - 290px) / 2); }
   .pe.pal-mehr::before { content: "⌄ mehr Symbole"; right: 70px; bottom: 10px; }
 }
+
+.top nav a i { font-style: normal; } @media (max-width: 430px) { .top nav a i { display: none; } .top nav a { padding: 8px 7px; } }
+/* Geräte-Anleitungen: Bild antippen = groß, am Handy quer */
+.geraete .gross-ok { cursor: zoom-in; }
+.gross-tipp { display: block; margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+.gross { position: fixed; inset: 0; z-index: 90; background: #07090c; }
+.gross > div { position: absolute; top: 50%; left: 50%; width: 100vw; height: 100dvh; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; padding: 10px; box-sizing: border-box; }
+.gross > div > * { width: 100%; height: 100%; max-width: none; object-fit: contain; }
+.gross button { position: absolute; right: 14px; bottom: max(14px, env(safe-area-inset-bottom)); padding: 12px 18px; border: 0; border-radius: 12px; background: var(--volt); color: var(--ink); font-size: 16px; font-weight: 700; font-family: inherit; }
+@media (orientation: portrait) and (max-width: 700px) { .gross.quer > div { width: 100dvh; height: 100vw; transform: translate(-50%, -50%) rotate(90deg); } }
+main .geraete .tbl.g-tbl th, main .geraete .tbl.g-tbl td { white-space: normal; overflow-wrap: anywhere; }
+.kacheln { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+@media (max-width: 430px) { .kachel { padding: 14px; } .kachel b { font-size: 17px; hyphens: auto; overflow-wrap: anywhere; } }
+main .geraete .btn { white-space: normal; max-width: 100%; height: auto; text-align: left; }
