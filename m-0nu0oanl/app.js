@@ -72,7 +72,7 @@
       (d.frei || []).forEach((f) => { const x = r.frei.find((y) => y.text === f.text); if (x) x.menge += f.menge; else r.frei.push({ ...f }); });
       (d.notiz || []).forEach((t) => r.notiz.push(t));
       if (e.fotoId) r.fotos.push(e.planFotoId || e.fotoId);
-      if (e.plan) for (const m of e.plan.marks || []) if (!istOe(m.t) && !istMb(m.t)) r.plan[m.t] = (r.plan[m.t] || 0) + 1;
+      if (e.plan) for (const m of e.plan.marks || []) if (!istOe(m.t) && !istMb(m.t)) for (const t of kombiTeile(m)) r.plan[t] = (r.plan[t] || 0) + 1;
     }
     return r;
   }
@@ -413,7 +413,7 @@
     ["ledleiste", "LED", "LED-Leiste", "#ffffff", "#111", "Licht", ""], ["aussenl", "AL", "Außenleuchte", "#ffffff", "#111", "Licht", "200"], ["bwm", "BM", "Bewegungsmelder", "#9b59b6", "#fff", "Licht", "220"], ["praes", "PM", "Präsenzmelder (Decke)", "#9b59b6", "#fff", "Licht", ""], ["pendel", "P", "Pendelleuchte", "#ffffff", "#111", "Licht", ""],
     ["lan", "LAN", "Netzwerkdose", "#1f9d55", "#fff", "Daten & TV", "30"], ["tv", "TV", "TV/Antenne", "#1f9d55", "#fff", "Daten & TV", "30"], ["sat", "SAT", "SAT-Dose", "#1f9d55", "#fff", "Daten & TV", "30"],
     ["tae", "TAE", "Telefon (TAE)", "#1f9d55", "#fff", "Daten & TV", "30"], ["wlan", "AP", "WLAN-Access-Point", "#1f9d55", "#fff", "Daten & TV", ""], ["lsp", "LS", "Lautsprecher", "#1f9d55", "#fff", "Daten & TV", ""], ["leer", "LD", "Leerdose / Leerrohr", "#1f9d55", "#fff", "Daten & TV", "30"],
-    ["herd", "H", "Herd 400 V", "#ff6b4a", "#fff", "Geräte", "30"], ["backofen", "BO", "Backofen", "#ff6b4a", "#fff", "Geräte", "30"], ["spuel", "GS", "Spülmaschine", "#ff6b4a", "#fff", "Geräte", "30"],
+    ["herd", "H", "Herdanschluss 400 V", "#ff6b4a", "#fff", "Geräte", "30"], ["backofen", "BO", "Backofen", "#ff6b4a", "#fff", "Geräte", "30"], ["spuel", "GS", "Spülmaschine", "#ff6b4a", "#fff", "Geräte", "30"],
     ["dunst", "DA", "Dunstabzug", "#ff6b4a", "#fff", "Geräte", "210"], ["kuehl", "KÜ", "Kühlschrank", "#ff6b4a", "#fff", "Geräte", "30"], ["wm", "WM", "Waschmaschine", "#ff6b4a", "#fff", "Geräte", "30"], ["tr", "TR", "Trockner", "#ff6b4a", "#fff", "Geräte", "30"],
     ["dlh", "DLH", "Durchlauferhitzer", "#ff6b4a", "#fff", "Geräte", ""], ["klima", "KL", "Klimagerät", "#ff6b4a", "#fff", "Geräte", "220"], ["lueft", "LÜ", "Lüfter", "#ff6b4a", "#fff", "Geräte", ""], ["wallbox", "WB", "Wallbox", "#ff6b4a", "#fff", "Geräte", "120"],
     ["rollo", "R", "Rollladen-/Jalousiemotor", "#8e8e8e", "#fff", "Sonstiges", ""], ["thermo", "TH", "Thermostat / Raumregler", "#8e8e8e", "#fff", "Sonstiges", "150"], ["klingel", "KT", "Klingeltaster", "#8e8e8e", "#fff", "Sonstiges", "130"],
@@ -427,13 +427,37 @@
   const istMb = (t) => String(t).startsWith("mb_");
   const SYM_GRUPPEN = [...new Set(SYM.map((x) => x[5]))].filter((g) => g !== MB_GRUPPE);
   const DECKE_GRUPPEN = ["Licht", MB_GRUPPE, "Sicherheit", "Daten & TV"];
+  // Kombination: Rahmen mit frei wählbaren Einsätzen (Wunsch User 19.12.2026)
+  SYM.push(["kombisd", "K", "Kombination (Rahmen)", "#ffffff", "#111", "Steckdosen", "30"], ["kombi", "K", "Kombination (Rahmen)", "#ffffff", "#111", "Schalter", "105"]);
+  const istKombi = (t) => t === "kombi" || t === "kombisd";
+  // Fertige, gängige Kombinationen (von oben nach unten bzw. von links nach rechts) – nur reinziehen
+  const KOMBI_VOR = {
+    kv_s_sd: ["kombi", ["sch1", "sd1"], false, "Schalter + Steckdose"],
+    kv_w_sd: ["kombi", ["schw", "sd1"], false, "Wechsel + Steckdose"],
+    kv_ss_sd: ["kombi", ["sch1", "sch1", "sd1"], false, "2 Schalter + Steckdose"],
+    kv_ser_sd: ["kombi", ["schs", "sd1"], false, "Serienschalter + Steckdose"],
+    kv_s_rs_sd: ["kombi", ["sch1", "rs", "sd1"], false, "Schalter + Jalousie + Steckdose"],
+    kv_ss_rs_sd: ["kombi", ["sch1", "sch1", "rs", "sd1"], false, "2 Schalter + Jalousie + Steckdose"],
+    kv_ww: ["kombi", ["schw", "schw"], false, "2 Wechsel untereinander"],
+    kv_sss: ["kombi", ["sch1", "sch1", "sch1"], false, "3 Schalter untereinander"],
+    kv_sd4: ["kombisd", ["sd1", "sd1", "sd1", "sd1"], true, "4-fach Steckdose"],
+    kv_sd_lan: ["kombisd", ["sd1", "lan"], true, "Steckdose + LAN"],
+    kv_sd2_lan: ["kombisd", ["sd1", "sd1", "lan"], true, "2 Steckdosen + LAN"],
+    kv_tv: ["kombisd", ["sd1", "sd1", "sat", "lan"], true, "TV-Ecke: 2 Steckd. + SAT + LAN"],
+    kv_bett: ["kombi", ["sch1", "sd1", "sdusb"], true, "Bett: Schalter + Steckd. + USB"],
+  };
+  SYM.push(...Object.entries(KOMBI_VOR).map(([k, v]) => [k, "K", v[3], "#ffffff", "#111", v[0] === "kombi" ? "Schalter" : "Steckdosen", ""]));
+  const KOMBI_EIN = [["sch1", "Schalter"], ["schw", "Wechsel"], ["schk", "Kreuz"], ["taster", "Taster"], ["dimmer", "Dimmer"], ["schs", "Serienschalter"], ["rs", "Jalousie"], ["knx", "KNX"], ["sd1", "Steckdose"], ["sdusb", "Steckd.+USB"], ["sdklapp", "Klappdeckel"], ["lan", "LAN"], ["sat", "SAT"], ["tv", "TV"], ["tae", "Telefon"], ["leer", "Blind/Leer"]];
+  const kombiTeile = (m) => (istKombi(m.t) ? m.ein || [] : [m.t]);
   const SYMK = Object.fromEntries(SYM.map((x) => [x[0], x]));
+  const kombiName = (t) => (KOMBI_EIN.find((x) => x[0] === t) || [t, SYMK[t] ? SYMK[t][2] : t])[1];
+  const kombiText = (m) => `Kombination ${(m.ein || []).length}-fach ${m.quer ? "waagrecht" : "senkrecht"} (${(m.ein || []).map(kombiName).join(", ") || "leer"})`;
   const istOe = (t) => String(t).startsWith("oe_");
   const OE_DEF = { oe_tuer: { b: 90, hh: 201, br: 0 }, oe_tuer100: { b: 100, hh: 201, br: 0 }, oe_tuer2: { b: 180, hh: 201, br: 0 }, oe_balkon: { b: 100, hh: 220, br: 0 }, oe_fenster: { b: 120, hh: 130, br: 90 }, oe_fenster2: { b: 200, hh: 130, br: 90 } };
   const istFenster = (t) => t === "oe_fenster" || t === "oe_fenster2";
   const HOEHEN = [["", "–"], ["30", "30 cm"], ["105", "105 (Schalter)"], ["115", "115 (Küche)"], ["120", "120"], ["130", "130"], ["150", "150"], ["160", "160"], ["200", "200"], ["210", "210"], ["220", "220"]];
-  const planText = (e) => { const z = {}; (e.plan.marks || []).filter((m) => !istOe(m.t) && !istMb(m.t)).forEach((m) => (z[m.t] = (z[m.t] || 0) + 1)); return (e.deckeDaten ? "Decke: " : "") + (e.wand ? `Wand ${e.wand}${e.plan.b ? ` (${mDE(e.plan.b)} × ${mDE(e.plan.hw || "?")} m)` : ""}: ` : "") + Object.entries(z).map(([t, n]) => `${n}× ${SYMK[t] ? SYMK[t][2] : t}`).join(", "); };
-  const planDetail = (e) => (e.plan.marks || []).filter((m) => !istMb(m.t)).map((m) => `${SYMK[m.t] ? SYMK[m.t][2] : m.t}${m.name ? ` „${m.name}“` : ""}${m.links != null ? ` ${m.links} cm v. ${e.deckeDaten ? "Wand 4" : "links"}` : ""}${e.deckeDaten && m.hBer != null ? `, ${m.hBer} cm v. Wand 1` : ""}${m.h ? `, ${m.h} cm hoch` : ""}`).join("; ");
+  const planText = (e) => { const z = {}; (e.plan.marks || []).filter((m) => !istOe(m.t) && !istMb(m.t)).forEach((m) => { if (istKombi(m.t)) { const rk = `Rahmen ${(m.ein || []).length}-fach`; z[rk] = (z[rk] || 0) + 1; } kombiTeile(m).forEach((t) => (z[t] = (z[t] || 0) + 1)); }); return (e.deckeDaten ? "Decke: " : "") + (e.wand ? `Wand ${e.wand}${e.plan.b ? ` (${mDE(e.plan.b)} × ${mDE(e.plan.hw || "?")} m)` : ""}: ` : "") + Object.entries(z).map(([t, n]) => `${n}× ${SYMK[t] ? SYMK[t][2] : t}`).join(", "); };
+  const planDetail = (e) => (e.plan.marks || []).filter((m) => !istMb(m.t)).map((m) => `${istKombi(m.t) ? kombiText(m) : SYMK[m.t] ? SYMK[m.t][2] : m.t}${m.name ? ` „${m.name}“` : ""}${m.links != null ? ` ${m.links} cm v. ${e.deckeDaten ? "Wand 4" : "links"}` : ""}${e.deckeDaten && m.hBer != null ? `, ${m.hBer} cm v. Wand 1` : ""}${m.h ? `, ${m.h} cm hoch` : ""}`).join("; ");
   const SYM_GR = { k: [0.42, "klein"], m: [0.6, "mittel"], g: [0.85, "groß"] };
   const symR = (W) => W * 0.028 * (SYM_GR[einst().symGr] || SYM_GR.k)[0];
   // ---------- Symbole wie echte Dosen/Schalter (Frontansicht). Einheit: 1 = halbe Rahmenbreite ----------
@@ -448,6 +472,9 @@
   const _txt = (t, c = "#333", g = 0.55, y = 0.2) => ["t", t, c, g, y];
   // [Rahmen-Fächer (1 = einfach), Teile, ohne Rahmen?]
   const GLYPH = {
+    kombi: [0.7, [["p", _re(-0.62, -0.95, 1.24, 1.9, 0.15), "#ffffff", "#333", 0.07], ["p", _re(-0.42, -0.8, 0.84, 0.46, 0.08) + _re(-0.42, -0.23, 0.84, 0.46, 0.08) + _re(-0.42, 0.34, 0.84, 0.46, 0.08), "#e3eaf3", "#555", 0.05]], true],
+    kombisd: [0.7, [["p", _re(-0.62, -0.95, 1.24, 1.9, 0.15), "#ffffff", "#333", 0.07], ["p", _re(-0.42, -0.8, 0.84, 0.46, 0.08) + _re(-0.42, -0.23, 0.84, 0.46, 0.08) + _re(-0.42, 0.34, 0.84, 0.46, 0.08), "#fff3c4", "#555", 0.05]], true],
+    herd: [1, [["p", _kr(0, 0, 0.62), "#ffffff", "#333", 0.07], ["p", [0, 1, 2, 3, 4].map((i) => _kr(Math.sin((i * 2 * Math.PI) / 5) * 0.36, -Math.cos((i * 2 * Math.PI) / 5) * 0.36, 0.1)).join(""), "#333"], ["p", _kr(0, 0, 0.09), "#2e9e4f"]]],
     sd1: [1, _schuko(0)], sd2: [2, [..._schuko(-1), ..._schuko(1)]], sd3: [3, [..._schuko(-2), ..._schuko(0), ..._schuko(2)]],
     sdarb: [2, [..._schuko(-1), ..._schuko(1)]],
     sdusb: [2, [..._schuko(-1), ["p", _re(0.45, -0.6, 1.1, 1.2, 0.1), EINS, RAND, 0.06], ["p", _re(0.7, -0.38, 0.6, 0.2) + _re(0.7, 0.18, 0.6, 0.2), LOCH]]],
@@ -522,7 +549,33 @@
     const mb = MB_CM[m.t]; if (!mb || !plan || !plan.b) return symR(W) * (plan && plan.decke ? 1.6 : 1);
     const k = plan.kal || KAL0, pxCm = ((k.r - k.l) * W) / (plan.b * 100); return (mb[0] * pxCm) / mb[1];
   }
+  // ---------- Kombination zeichnen ----------
+  const KP = 2.2;
+  function kombiMass(m) {
+    const ein = m.ein && m.ein.length ? m.ein : [null]; const k = ein.length; const wmax = Math.max(...ein.map((t) => (t ? glyphVon(t)[0] : 1)));
+    const pq = wmax * 2 + 0.25; return m.quer ? { ein, k, wmax, p: pq, hw: (k * pq) / 2 + 0.15, hh: 1.25 } : { ein, k, wmax, p: KP, hw: wmax + 0.3, hh: (k * KP) / 2 + 0.15 };
+  }
+  function kombiTeileSvg(m, r) {
+    const q = kombiMass(m); let s = `<path d="${_re(-q.hw * r, -q.hh * r, 2 * q.hw * r, 2 * q.hh * r, 0.3 * r)}" fill="#ffffff" stroke="#333" stroke-width="${0.12 * r}"/>`;
+    q.ein.forEach((t, i) => { const o = (i - (q.k - 1) / 2) * q.p * r; s += `<g transform="translate(${m.quer ? o : 0},${m.quer ? 0 : o})">${t ? glyphSvgTeile(t, r) : `<g transform="scale(${r})"><path d="${_re(-0.8, -0.8, 1.6, 1.6, 0.2)}" fill="none" stroke="#999" stroke-width="0.1" stroke-dasharray="0.25"/><text y="0.4" text-anchor="middle" font-size="1.2" font-weight="800" fill="#999" font-family="Inter, Arial, sans-serif">+</text></g>`}</g>`; });
+    return s;
+  }
+  const kombiIcon = (k) => { const v = KOMBI_VOR[k]; const fm = { t: v[0], ein: v[1], quer: v[2] }; const q = kombiMass(fm); const hpx = 34, wpx = Math.min(64, (hpx * q.hw) / q.hh); return `<svg viewBox="${-q.hw - 0.1} ${-q.hh - 0.1} ${2 * q.hw + 0.2} ${2 * q.hh + 0.2}" width="${Math.round(wpx)}" height="${hpx}">${kombiTeileSvg(fm, 1)}</svg>`; };
+  function kombiSvg(m, W, H, sel, plan) {
+    const x = m.x * W, y = m.y * H, r = symRFuer(m, plan, W), q = kombiMass(m), HW = q.hw * r, HH = q.hh * r, F = "Inter, Arial, sans-serif";
+    const aw = Math.max(HW * 1.15, W * 0.03), ah = Math.max(HH * 1.1, W * 0.03);
+    return `<g data-m="${m.id}" transform="translate(${x},${y})"><rect x="${-aw}" y="${-ah}" width="${2 * aw}" height="${2 * ah}" fill="transparent"/>${sel ? `<rect x="${-HW - r * 0.3}" y="${-HH - r * 0.3}" width="${2 * HW + r * 0.6}" height="${2 * HH + r * 0.6}" rx="${r * 0.4}" fill="rgba(255,210,60,.25)" stroke="#ffd23c" stroke-width="${r * 0.16}"/>` : ""}${kombiTeileSvg(m, r)}${m.g ? `<circle cx="${HW + r * 0.2}" cy="${-HH}" r="${r * 0.5}" fill="${GRUPPE_FARBE[m.g]}" stroke="#111" stroke-width="${r * 0.08}"/><text x="${HW + r * 0.2}" y="${-HH + r * 0.21}" text-anchor="middle" font-size="${r * 0.6}" font-weight="900" fill="#111" font-family="${F}">${m.g}</text>` : ""}${m.h ? `<rect x="${-r * 1.2}" y="${HH + r * 0.25}" width="${r * 2.4}" height="${r * 0.85}" rx="${r * 0.2}" fill="#111"/><text y="${HH + r * 0.9}" text-anchor="middle" font-size="${r * 0.62}" font-weight="700" fill="#fff" font-family="${F}">${m.h} cm</text>` : ""}</g>`;
+  }
+  function kombiCanvas(ctx, m, x, y, r) {
+    const q = kombiMass(m); ctx.save(); const p = new Path2D(_re(x - q.hw * r, y - q.hh * r, 2 * q.hw * r, 2 * q.hh * r, 0.3 * r)); ctx.fillStyle = "#ffffff"; ctx.fill(p); ctx.lineWidth = 0.12 * r; ctx.strokeStyle = "#333"; ctx.stroke(p); ctx.restore();
+    q.ein.forEach((t, i) => { const o = (i - (q.k - 1) / 2) * q.p * r; if (t) glyphCanvas(ctx, t, x + (m.quer ? o : 0), y + (m.quer ? 0 : o), r); });
+    ctx.textAlign = "center";
+    if (m.g) { ctx.beginPath(); ctx.arc(x + q.hw * r + r * 0.2, y - q.hh * r, r * 0.5, 0, Math.PI * 2); ctx.fillStyle = GRUPPE_FARBE[m.g]; ctx.fill(); ctx.lineWidth = r * 0.08; ctx.strokeStyle = "#111"; ctx.stroke(); ctx.fillStyle = "#111"; ctx.font = `900 ${r * 0.6}px Inter, Arial, sans-serif`; ctx.fillText(m.g, x + q.hw * r + r * 0.2, y - q.hh * r + r * 0.21); }
+    if (m.h) { ctx.fillStyle = "#111"; ctx.fillRect(x - r * 1.2, y + q.hh * r + r * 0.25, r * 2.4, r * 0.85); ctx.fillStyle = "#fff"; ctx.font = `700 ${r * 0.62}px Inter, Arial, sans-serif`; ctx.fillText(m.h + " cm", x, y + q.hh * r + r * 0.9); }
+    return q;
+  }
   function symSvg(m, W, H, sel, plan) {
+    if (istKombi(m.t)) return kombiSvg(m, W, H, sel, plan);
     const x = m.x * W, y = m.y * H, r = symRFuer(m, plan, W), hw = glyphMass(m.t).hw * r, F = "Inter, Arial, sans-serif";
     // unsichtbare Fläche zum Antippen bleibt groß genug für den Finger
     return `<g data-m="${m.id}" transform="translate(${x},${y})"><rect x="${-Math.max(hw * 1.5, W * 0.03)}" y="${-Math.max(r * 1.6, W * 0.03)}" width="${2 * Math.max(hw * 1.5, W * 0.03)}" height="${2 * Math.max(r * 1.6, W * 0.03)}" fill="transparent"/>${sel ? `<rect x="${-hw - r * 0.35}" y="${-r * 1.35}" width="${2 * hw + r * 0.7}" height="${r * 2.7}" rx="${r * 0.4}" fill="rgba(255,210,60,.25)" stroke="#ffd23c" stroke-width="${r * 0.16}"/>` : ""}${glyphSvgTeile(m.t, r)}${m.g ? `<circle cx="${hw + r * 0.2}" cy="${-r * 1.05}" r="${r * 0.5}" fill="${GRUPPE_FARBE[m.g]}" stroke="#111" stroke-width="${r * 0.08}"/><text x="${hw + r * 0.2}" y="${-r * 0.84}" text-anchor="middle" font-size="${r * 0.6}" font-weight="900" fill="#111" font-family="${F}">${m.g}</text>` : ""}${m.h ? `<rect x="${-r * 1.2}" y="${r * 1.3}" width="${r * 2.4}" height="${r * 0.85}" rx="${r * 0.2}" fill="#111"/><text y="${r * 1.95}" text-anchor="middle" font-size="${r * 0.62}" font-weight="700" fill="#fff" font-family="${F}">${m.h} cm</text>` : ""}${m.name ? `<text y="${r * (m.h ? 2.9 : 1.95)}" text-anchor="middle" font-size="${r * 0.7}" font-weight="800" fill="#111" stroke="#fff" stroke-width="${r * 0.22}" paint-order="stroke" font-family="${F}">${esc(m.name)}</text>` : ""}</g>`;
@@ -568,6 +621,7 @@
     for (const m of (plan.marks || []).filter((q) => !istOe(q.t)).sort((a, b) => istMb(b.t) - istMb(a.t))) {
       const s = SYMK[m.t] || ["", "?", "", "#ccc", "#111"]; const x = m.x * W, y = m.y * H, r = symRFuer(m, plan, W);
       const r2 = symRFuer(m, plan, W); const hw = glyphMass(m.t).hw * r2; void s; if (istMb(m.t)) { glyphCanvas(ctx, m.t, x, y, r2); continue; }
+      if (istKombi(m.t)) { const q = kombiCanvas(ctx, m, x, y, r); const lk = lage(plan, m); if (lk.links != null) { const bw = r * 3.2, yy = y - q.hh * r - r * 1.3; ctx.fillStyle = "rgba(0,0,0,.75)"; ctx.fillRect(x - bw / 2, yy - r * 0.7, bw, r * 0.95); ctx.fillStyle = "#00e5ff"; ctx.font = `700 ${r * 0.68}px Inter, Arial, sans-serif`; ctx.textAlign = "center"; ctx.fillText("↔ " + lk.links + " cm", x, yy); } continue; }
       glyphCanvas(ctx, m.t, x, y, r); ctx.textAlign = "center";
       if (m.g) { ctx.beginPath(); ctx.arc(x + hw + r * 0.2, y - r * 1.05, r * 0.5, 0, Math.PI * 2); ctx.fillStyle = GRUPPE_FARBE[m.g]; ctx.fill(); ctx.lineWidth = r * 0.08; ctx.strokeStyle = "#111"; ctx.stroke(); ctx.fillStyle = "#111"; ctx.font = `900 ${r * 0.6}px Inter, Arial, sans-serif`; ctx.fillText(m.g, x + hw + r * 0.2, y - r * 0.84); }
       if (m.h) { ctx.fillStyle = "#111"; ctx.fillRect(x - r * 1.2, y + r * 1.3, r * 2.4, r * 0.85); ctx.fillStyle = "#fff"; ctx.font = `700 ${r * 0.62}px Inter, Arial, sans-serif`; ctx.fillText(m.h + " cm", x, y + r * 1.95); }
@@ -579,6 +633,8 @@
 
   // ---------- Lichtgruppen: welche Schalter schalten welche Lampe → Aus-/Wechsel-/Kreuzschaltung ----------
   const SCHALT_T = ["sch1", "schw", "schk", "schs", "taster", "dimmer", "knx", "kontroll", "bwm", "praes"];
+  const istSchaltM = (m) => SCHALT_T.includes(m.t) || (istKombi(m.t) && (m.ein || []).some((t) => SCHALT_T.includes(t)));
+  const kombiStd = (m) => ((m.ein || []).some((t) => SCHALT_T.includes(t) || t === "rs") ? 105 : (m.ein || []).length ? 30 : m.t === "kombi" ? 105 : 30);
   const LICHT_T = ["auslass", "wandl", "spot", "ledleiste", "aussenl", "pendel"];
   const GRUPPEN_BUCHST = ["A", "B", "C", "D", "E", "F"];
   // Automatisch: normale Lichtschalter und Leuchten eines Raums gehören zu „Licht A“ (Hauptlicht) – änderbar per Antippen
@@ -594,7 +650,7 @@
     const g = {};
     for (const e of p.eintraege) if (e.raumId === raumId && e.plan) for (const m of e.plan.marks || []) if (m.g) {
       const x = (g[m.g] = g[m.g] || { lichter: 0, schalter: 0, orte: [], namen: [] });
-      if (LICHT_T.includes(m.t)) { x.lichter++; if (m.name && !x.namen.includes(m.name)) x.namen.push(m.name); } else if (SCHALT_T.includes(m.t)) { x.schalter++; x.orte.push(`Wand ${e.wand || "?"}${m.links != null ? ` ${m.links} cm v. l.` : ""}`); }
+      if (LICHT_T.includes(m.t)) { x.lichter++; if (m.name && !x.namen.includes(m.name)) x.namen.push(m.name); } else if (istSchaltM(m)) { x.schalter++; x.orte.push(`Wand ${e.wand || "?"}${m.links != null ? ` ${m.links} cm v. l.` : ""}`); }
     }
     return Object.entries(g).sort().map(([b, x]) => ({ b, ...x, ...schaltungVon(x.schalter) }));
   }
@@ -685,7 +741,7 @@
       const k = plan.kal || KAL0, cmProX = (k.r - k.l) / B;
       const in1 = m.x >= xl && m.x <= xr && h <= 225;
       const in2 = !in1 && m.x >= xl - 60 * cmProX && m.x <= xr + 60 * cmProX && h <= 225;
-      const sdOderSch = m.t.startsWith("sd") || SCHALT_T.includes(m.t) || m.t === "rs";
+      const sdOderSch = m.t.startsWith("sd") || SCHALT_T.includes(m.t) || m.t === "rs" || istKombi(m.t);
       if (in1) out.push({ ok: false, t: sdOderSch ? "⛔ Bereich 1 – hier keine Steckdose/Schalter (nur SELV ≤ 12 V AC)" : "⚠️ Bereich 1 – nur Betriebsmittel für Bereich 1 (min. IPX4), Herstellerangabe" });
       else if (in2) out.push({ ok: false, t: sdOderSch ? "⛔ Bereich 2 (60 cm) – keine Steckdose/Schalter (Ausnahme: Rasier-Trenntrafo, SELV)" : "⚠️ Bereich 2 – mind. IPX4" });
       else if (sdOderSch) out.push({ ok: true, t: "✅ außerhalb Bereich 1 und 2 (FI 30 mA für alle Bad-Stromkreise)" });
@@ -945,8 +1001,8 @@
   }
   const SYM_V = 28;
   // Normhöhen (DIN 18015-3): eigene Vorgabe des Symbols, sonst Steckdosen-Linie 30 / Schalter-Linie 105 – nächstgelegene gewinnt
-  function hoeheZiel(t, h, max) {
-    const std = +((SYMK[t] || [])[6] || 0); const ziele = [...new Set([std, 30, 105].filter((v) => v > 0))];
+  function hoeheZiel(t, h, max, m) {
+    const std = m && istKombi(m.t) ? kombiStd(m) : +((SYMK[t] || [])[6] || 0); const ziele = [...new Set([std, 30, 105].filter((v) => v > 0))];
     let best = null; for (const v of ziele) if (Math.abs(h - v) <= max && (best == null || Math.abs(h - v) < Math.abs(h - best))) best = v; return best;
   }
   function normHoehen(plan) {
@@ -954,7 +1010,7 @@
       if (!m.h || istOe(m.t)) continue; const std = +((SYMK[m.t] || [])[6] || 0); let ist = +m.h;
       // Reparatur Version 27: Schalter 105 → 115, Klingel 130 → 115, Wallbox 120 → 105 zurück auf die Vorgabe
       if ((plan.symV || 0) < 28 && (ist === 115 || ist === 105) && std && std !== ist && Math.abs(std - ist) <= 15) ist = std;
-      const z = hoeheZiel(m.t, ist, 15); const neu = z != null ? z : ist;
+      const z = hoeheZiel(m.t, ist, 15, m); const neu = z != null ? z : ist;
       if (String(neu) !== String(m.h)) { m.h = String(neu); m.y = yAusCm(plan, neu); }
     }
   }
@@ -1010,7 +1066,7 @@
       $('[data-a="symgr"]', d).onclick = (ev) => { const e2 = einst(); const r = ["k", "m", "g"]; e2.symGr = r[(r.indexOf(e2.symGr || "k") + 1) % 3]; einstSpeichern(e2); ev.currentTarget.textContent = "⚪ " + SYM_GR[e2.symGr][1]; zeichne(); toast("Symbole: " + SYM_GR[e2.symGr][1]); };
       $('[data-a="hand"]', d).onclick = (ev) => { hand = !hand; svg.style.pointerEvents = hand ? "none" : ""; ev.currentTarget.classList.toggle("on", hand); toast(hand ? "🔍↔ Ansicht verschieben – Teile sind jetzt gesperrt. Zum Weiterarbeiten nochmal 🔍↔ tippen" : "✏️ Einzeichnen / Verschieben"); };
       const palette = () => {
-        $(".pe-pal", d).innerHTML = `<button data-t="zeiger" title="Nur verschieben">👆<small>Nur verschieben</small></button><button data-t="stift" title="Stift">✏️<small>Stift / Kringel</small></button>` + SYM.filter((x) => x[5] === gruppe).map(([k, l, n, bg, fg]) => `<button data-t="${k}">${istOe(k) ? `<i style="background:${bg};color:${fg}">${esc(l)}</i>` : `<i class="gl">${glyphIcon(k)}</i>`}<small>${esc(n)}</small></button>`).join("");
+        $(".pe-pal", d).innerHTML = `<button data-t="zeiger" title="Nur verschieben">👆<small>Nur verschieben</small></button><button data-t="stift" title="Stift">✏️<small>Stift / Kringel</small></button>` + SYM.filter((x) => x[5] === gruppe).map(([k, l, n, bg, fg]) => `<button data-t="${k}">${istOe(k) ? `<i style="background:${bg};color:${fg}">${esc(l)}</i>` : `<i class="gl">${KOMBI_VOR[k] ? kombiIcon(k) : glyphIcon(k)}</i>`}<small>${esc(n)}</small></button>`).join("");
         $$("[data-g]", d).forEach((b) => b.classList.toggle("on", b.dataset.g === gruppe));
         // nochmal antippen = abwählen → „Nur verschieben“ (Tippen setzt dann nichts Neues) – Wunsch User 19.12.2026
         $$("[data-t]", d).forEach((b) => (b.onclick = () => { if (hand) { hand = false; svg.style.pointerEvents = ""; const hb = $('[data-a="hand"]', d); if (hb) hb.classList.remove("on"); } werkzeug = werkzeug === b.dataset.t && b.dataset.t !== "zeiger" ? "zeiger" : b.dataset.t; sel = null; if (werkzeug === "zeiger") toast("👆 Nur verschieben: Teil antippen und ziehen – es wird nichts Neues gesetzt"); zeichne(); }));
@@ -1055,13 +1111,21 @@
           const ne = $('[data-a="nmeig"]', selBox); if (ne) ne.onclick = () => { const v = prompt("Name der Lampe (z. B. „über dem Esstisch“):", m.name || ""); if (v == null) return; merken(); m.name = v.trim() || undefined; zeichne(); };
           $('[data-a="mitte"]', selBox).onclick = () => { merken(); const k = plan.kal || KAL0; m.x = (k.l + k.r) / 2; m.y = (k.o + k.u) / 2; if (LICHT_T.includes(m.t) && !m.name) m.name = "Decke Mitte"; zeichne(); };
         } else
-        selBox.innerHTML = m ? `<b>${esc(SYMK[m.t][2])}</b>${lg.links != null ? ` · <span class="pe-lage">↔ ${lg.links} cm von links</span>` : ""}${lg.hoehe != null ? ` · <span class="pe-lage">↕ ${lg.hoehe} cm über Boden</span> <button data-a="hset">als Höhe</button>` : ""} · Höhe: ${HOEHEN.map(([h, t]) => `<button data-h="${h}" class="${(m.h || "") === h ? "on" : ""}">${t}</button>`).join("")}<button data-a="mdel" class="rot">🗑 Löschen</button>` : "";
+        selBox.innerHTML = m ? `<b>${esc(istKombi(m.t) ? kombiText(m) : SYMK[m.t][2])}</b>${lg.links != null ? ` · <span class="pe-lage">↔ ${lg.links} cm von links</span>` : ""}${lg.hoehe != null ? ` · <span class="pe-lage">↕ ${lg.hoehe} cm über Boden</span> <button data-a="hset">als Höhe</button>` : ""} · Höhe: ${HOEHEN.map(([h, t]) => `<button data-h="${h}" class="${(m.h || "") === h ? "on" : ""}">${t}</button>`).join("")}<button data-a="mdel" class="rot">🗑 Löschen</button>` : "";
         $$("[data-h]", selBox).forEach((b) => (b.onclick = () => { merken(); m.h = b.dataset.h; if (e.wandDaten && m.h) m.y = yAusCm(plan, +m.h); zeichne(); }));
+        if (m && istKombi(m.t)) {
+          const ein = m.ein || [];
+          selBox.insertAdjacentHTML("beforeend", `<div class="pe-gruppe pe-kombi"><b>🧩 Rahmen ${ein.length}-fach ${m.quer ? "waagrecht" : "senkrecht"}:</b> ${ein.map((t, i) => `<button data-kx="${i}" title="Einsatz entfernen">${i + 1}. ${esc(kombiName(t))} ✕</button>`).join("") || `<span class="muted">noch leer</span>`}<button data-a="kquer">${m.quer ? "↕ senkrecht" : "↔ waagrecht"}</button></div><div class="pe-gruppe pe-kombi">➕ Einsatz ${m.quer ? "rechts" : "unten"} dazu: ${KOMBI_EIN.map(([t, n]) => `<button data-ke="${t}">${esc(n)}</button>`).join("")}</div>`);
+          const neuH = () => { if (e.wandDaten && plan.hw) { const z = kombiStd(m); m.h = String(z); m.y = yAusCm(plan, z); } };
+          $$("[data-ke]", selBox).forEach((b) => (b.onclick = () => { if ((m.ein || []).length >= 5) { toast("Mehr als 5-fach gibt es nicht – zweiten Rahmen setzen"); return; } merken(); m.ein = [...(m.ein || []), b.dataset.ke]; neuH(); zeichne(); }));
+          $$("[data-kx]", selBox).forEach((b) => (b.onclick = () => { merken(); m.ein = (m.ein || []).filter((_, i) => i !== +b.dataset.kx); neuH(); zeichne(); }));
+          $('[data-a="kquer"]', selBox).onclick = () => { merken(); m.quer = !m.quer; zeichne(); };
+        }
         if (m && !decke) { const zp = zonenPruefung(plan, m, bad); if (zp.length) selBox.insertAdjacentHTML("beforeend", `<div class="pe-zone">${zp.map((x) => `<span class="${x.ok ? "z-ok" : "z-no"}">${x.t}</span>`).join("")}</div>`); }
-        if (m && (SCHALT_T.includes(m.t) || LICHT_T.includes(m.t))) {
+        if (m && (istSchaltM(m) || LICHT_T.includes(m.t))) {
           const gr = m.g ? lichtGruppen(p, e.raumId).find((x) => x.b === m.g) : null;
           // aktuelle (noch nicht gespeicherte) Zeichnung mitzählen
-          let n = 0; if (m.g) { n = plan.marks.filter((x) => x.g === m.g && SCHALT_T.includes(x.t)).length; for (const e2 of p.eintraege) if (e2 !== e && e2.raumId === e.raumId && e2.plan) n += (e2.plan.marks || []).filter((x) => x.g === m.g && SCHALT_T.includes(x.t)).length; }
+          let n = 0; if (m.g) { n = plan.marks.filter((x) => x.g === m.g && istSchaltM(x)).length; for (const e2 of p.eintraege) if (e2 !== e && e2.raumId === e.raumId && e2.plan) n += (e2.plan.marks || []).filter((x) => x.g === m.g && istSchaltM(x)).length; }
           selBox.insertAdjacentHTML("beforeend", `<div class="pe-gruppe">💡 ${LICHT_T.includes(m.t) ? "Diese Leuchte ist" : "Dieser Schalter schaltet"} Licht: ${GRUPPEN_BUCHST.map((b) => `<button data-gr="${b}" class="${m.g === b ? "on" : ""}" style="border-color:${GRUPPE_FARBE[b]}">${b}</button>`).join("")}<button data-gr="">–</button>${m.g ? ` <b>→ ${schaltungVon(n).art}</b> (${n} Schaltstelle${n === 1 ? "" : "n"}) <button data-a="ak">🔌 Anklemmplan</button>` : ` <span class="muted">Leuchte und ihre Schalter mit demselben Buchstaben verbinden.</span>`}</div>`);
           if (m.g) {
             const alle = [...plan.marks, ...p.eintraege.filter((e2) => e2 !== e && e2.raumId === e.raumId && e2.plan).flatMap((e2) => e2.plan.marks || [])].filter((x) => x.g === m.g);
@@ -1108,6 +1172,9 @@
           plan.marks.push(m); sel = m.id; drag = m; werkzeug = "zeiger"; toast(`${istFenster(m.t) ? "Fenster" : "Tür"} gesetzt – zum Verschieben einfach antippen und ziehen`); zeichne(); return;
         }
         merken(); const m = { id: uid(), t: werkzeug, x, y, h: decke ? "" : (SYMK[werkzeug] || [])[6] || "" };
+        if (KOMBI_VOR[m.t]) { const v = KOMBI_VOR[m.t]; m.t = v[0]; m.ein = [...v[1]]; if (v[2]) m.quer = true; }
+        else if (istKombi(m.t)) { m.ein = [m.t === "kombi" ? "sch1" : "sd1"]; setTimeout(() => toast("🧩 Kombination: unten Einsätze von oben nach unten antippen"), 300); }
+        if (istKombi(m.t) && !decke) m.h = String(kombiStd(m));
         if (e.wandDaten && m.h) m.y = yAusCm(plan, +m.h);
         const kam = e.wandDaten && (e.wandDaten.oeff || []).find((o) => { const lg = lage(plan, m); return o.art === "kamin" && lg.links != null && lg.links >= o.x - 10 && lg.links <= o.x + o.b + 10; });
         if (kam) setTimeout(() => toast("⚠️ Kamin/Schornstein: dort nicht schlitzen, bohren oder Dosen setzen – Leitung daneben führen"), 1600);
@@ -1118,7 +1185,7 @@
         if (linie) { const [x, y] = pos(ev); if (linie === "wl") plan.wanne.l = x; else if (linie === "wr") plan.wanne.r = x; else plan.kal[linie] = linie === "l" || linie === "r" ? x : y; zeichne(); return; }
         if (!drag && !strich) return; const [x, y] = pos(ev); bewegt = true;
         if (drag && istOe(drag.t)) { drag.x = x; if (istFenster(drag.t) && plan.hw) { const k = plan.kal || KAL0; const mitteCm = ((k.u - y) / (k.u - k.o)) * plan.hw * 100; drag.br = Math.max(0, Math.round((mitteCm - drag.hh / 2) / 5) * 5); if (Math.abs(drag.br - 90) <= 15) drag.br = 90; } zeichne(); return; }
-        if (drag) { drag.x = x; drag.y = y; if (e.wandDaten && plan.hw) { const lg = lage(plan, drag); if (lg.hoehe != null && drag.h) { let hc = Math.max(0, Math.round(lg.hoehe / 5) * 5); const z = hoeheZiel(drag.t, lg.hoehe, 25); if (z != null) { hc = z; drag.y = yAusCm(plan, z); } drag.h = String(hc); } } zeichne(); } else { strich.push([x, y]); zeichne(); }
+        if (drag) { drag.x = x; drag.y = y; if (e.wandDaten && plan.hw) { const lg = lage(plan, drag); if (lg.hoehe != null && drag.h) { let hc = Math.max(0, Math.round(lg.hoehe / 5) * 5); const z = hoeheZiel(drag.t, lg.hoehe, 25, drag); if (z != null) { hc = z; drag.y = yAusCm(plan, z); } drag.h = String(hc); } } zeichne(); } else { strich.push([x, y]); zeichne(); }
       });
       const los = () => { linie = null; drag = null; if (strich && strich.length < 2) plan.striche.pop(); strich = null; };
       svg.addEventListener("pointerup", los); svg.addEventListener("pointercancel", los);
@@ -1371,7 +1438,7 @@
   function einstSeite(el) {
     const e = einst();
     const pb = preiseBuero(), kb = kundenBuero();
-    el.innerHTML = `<h1>⚙️ Einstellungen</h1><p class="muted" style="margin-top:-6px">App-Version <b>29</b> (19.12.2026) – steht hier eine kleinere Zahl: App ganz schließen und neu öffnen.</p><div class="card"><h3>💶 Preise fürs Schnell-Angebot</h3><p class="muted">${pb ? `Aus deinem Büro, Stand ${dDE(kb.stand)} · Anfahrt ${eur(pb.anfahrt)} · ${pb.kleinunternehmer ? "Kleinunternehmer (keine USt)" : "mit 19 % USt"}.` : "Noch keine Preise auf diesem Gerät."} Preise änderst du am Mac (Einstellungen → Preise). Sie kommen mit „🔄 Kunden aus dem Büro laden“ – privat über deine iCloud, nicht übers Internet.</p></div>
+    el.innerHTML = `<h1>⚙️ Einstellungen</h1><p class="muted" style="margin-top:-6px">App-Version <b>30</b> (19.12.2026) – steht hier eine kleinere Zahl: App ganz schließen und neu öffnen.</p><div class="card"><h3>💶 Preise fürs Schnell-Angebot</h3><p class="muted">${pb ? `Aus deinem Büro, Stand ${dDE(kb.stand)} · Anfahrt ${eur(pb.anfahrt)} · ${pb.kleinunternehmer ? "Kleinunternehmer (keine USt)" : "mit 19 % USt"}.` : "Noch keine Preise auf diesem Gerät."} Preise änderst du am Mac (Einstellungen → Preise). Sie kommen mit „🔄 Kunden aus dem Büro laden“ – privat über deine iCloud, nicht übers Internet.</p></div>
       <div class="card"><h3>🔒 PIN</h3><p class="muted">Die App fragt beim Öffnen und nach ${SPERR_MIN} Minuten Pause nach deiner PIN.</p><button class="btn" data-a="pinneu">PIN ändern</button></div>
       <div class="card"><label class="row"><input type="checkbox" data-e="sprache"> App sagt nach jeder Ansage, was sie gespeichert hat</label></div>
       <div class="card"><h3>Gut zu wissen</h3><p class="muted">Alle Aufmaße und Fotos bleiben nur auf diesem Gerät, bis du sie ans Büro sendest. Die App funktioniert ohne Internet. Speicher: <span class="spe">…</span></p></div>`;

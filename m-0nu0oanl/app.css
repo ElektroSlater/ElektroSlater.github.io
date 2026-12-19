@@ -218,3 +218,6 @@ input.fehlt { border: 2px solid var(--bad); background: rgba(255,107,74,.08); }
 .pe-top { flex-wrap: wrap; overflow-x: visible; row-gap: 6px; }
 .pe-buehne:not(.gross) .pe-wrap { max-width: 100%; }
 .pe-buehne:not(.gross) .pe-wrap img { max-width: 100%; }
+/* v30: Kombination */
+.pe-kombi button { font-size: 12.5px; padding: 5px 8px; }
+.pe-kombi button[data-kx] { background: #24364f; border-color: #4c9aff; }
