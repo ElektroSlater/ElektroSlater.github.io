@@ -462,11 +462,11 @@
     dimmer: [1, [["p", _kr(0, 0, 0.62), "#ffffff", RAND, 0.07], ["p", "M0 -0.55L0 -0.25", "none", "#555", 0.1]]],
     rs: [1, [["p", _re(-0.64, -0.74, 0.62, 1.48, 0.08) + _re(0.02, -0.74, 0.62, 1.48, 0.08), "#ffffff", RAND, 0.06], ["p", _pfeilHoch(-0.33, 0, 0.17) + _pfeilRunter(0.33, 0, 0.17), "#555"]]],
     knx: [1, [["p", [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => _re(a * 0.36 - 0.3, b * 0.36 - 0.3, 0.6, 0.6, 0.06)).join(""), "#ffffff", RAND, 0.05], ["p", [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => _kr(a * 0.36, b * 0.36, 0.06)).join(""), "#4a90d9"]]],
-    auslass: [1, [["p", "M-0.42 0.38C-0.75 0.1 -0.72 -0.78 0 -0.8C0.72 -0.78 0.75 0.1 0.42 0.38Z", "#fff3b0", "#333", 0.07], ["p", _re(-0.32, 0.4, 0.64, 0.38, 0.06), "#9b9b94", "#333", 0.06]], true],
+    auslass: [1, [["p", _re(-0.36, -0.9, 0.72, 0.16, 0.06), "#9b9b94", "#333", 0.05], ["p", "M0 -0.74L0 -0.42", "none", "#333", 0.08], ["p", "M-0.78 0.32C-0.72 -0.12 -0.42 -0.42 0 -0.44C0.42 -0.42 0.72 -0.12 0.78 0.32Z", "#fff3b0", "#333", 0.07], ["p", _kr(0, 0.46, 0.16), "#ffe066", "#333", 0.04]], true],
     spot: [1, [["p", _kr(0, 0, 0.72), "#c9c9c3", "#555", 0.07], ["p", _kr(0, 0, 0.42), "#fff6b8", "#888", 0.05]], true],
-    wandl: [1, [["p", _re(-0.25, -0.9, 0.5, 1.8, 0.1), "#c9c9c3", "#555", 0.06], ["p", "M-0.85 -0.1L-0.25 -0.75L-0.25 0.55L-0.85 0.1Z M0.85 -0.1L0.25 -0.75L0.25 0.55L0.85 0.1Z", "#fff3b0", "#333", 0.06]], true],
+    wandl: [1, [["p", _re(-0.2, 0.18, 0.4, 0.74, 0.12), "#c9c9c3", "#333", 0.06], ["p", "M0 0.2L0 -0.08", "none", "#333", 0.09], ["p", "M-0.74 -0.86L0.74 -0.86L0.42 -0.06L-0.42 -0.06Z", "#fff3b0", "#333", 0.07], ["p", _re(-0.62, -0.9, 1.24, 0.09, 0.04), "#ffe066"]], true],
     ledleiste: [1, [["p", _re(-1, -0.18, 2, 0.36, 0.1), "#fff3b0", "#333", 0.07], ["p", [-0.7, -0.35, 0, 0.35, 0.7].map((x) => _kr(x, 0, 0.07)).join(""), "#e0a800"]], true],
-    aussenl: [1, [["p", "M-0.45 -0.6L0.45 -0.6L0.55 0.6L-0.55 0.6Z", "#fff3b0", "#222", 0.12], ["p", "M-0.6 -0.6L0.6 -0.6L0 -0.95Z", "#333"]], true],
+    aussenl: [1, [["p", _re(-0.44, -0.56, 0.88, 1.06, 0.05), "#fff3b0", "#222", 0.08], ["p", _kr(0, -0.04, 0.18), "#ffe066"], ["p", "M0 -0.56L0 0.5M-0.44 -0.04L0.44 -0.04", "none", "#555", 0.05], ["p", "M-0.62 -0.54L0 -0.95L0.62 -0.54Z", "#333"], ["p", _re(-0.54, 0.5, 1.08, 0.16, 0.04), "#333"]], true],
     bwm: [1, [["p", _re(-0.8, -0.8, 1.6, 1.6, 0.2), RAHMEN, RAND, 0.06], ["p", "M-0.5 0.25A0.5 0.5 0 0 1 0.5 0.25Z", "#ece2ff", "#9b59b6", 0.07], ["p", _kr(-0.2, 0.05, 0.06) + _kr(0, -0.05, 0.06) + _kr(0.2, 0.05, 0.06), "#9b59b6"]], true],
     praes: [1, [["p", _kr(0, 0, 0.8), RAHMEN, "#9b59b6", 0.08], ["p", _kr(0, 0, 0.36), "#ece2ff", "#9b59b6", 0.06], ["p", _kr(0, 0, 0.1), "#9b59b6"]], true],
     lan: [1, [["p", _re(-0.55, -0.42, 1.1, 0.84, 0.06), LOCH], ["p", _re(-0.2, 0.42, 0.4, 0.12), LOCH], ["p", _re(-0.4, -0.3, 0.8, 0.1), "#c9a227"]]],
@@ -937,6 +937,8 @@
     const plan = JSON.parse(JSON.stringify(e.plan || { marks: [], striche: [] })); let wand = e.wand || "";
     const decke = !!e.deckeDaten; if (decke) { plan.decke = true; if (!plan.b) { plan.b = e.deckeDaten.l / 100; plan.hw = e.deckeDaten.b / 100; plan.kal = e.deckeDaten.kal; } }
     const bad = istBad((p.raeume.find((r) => r.id === e.raumId) || {}).name);
+    // Vorhandene Teile, die knapp neben der Standardhöhe sitzen (z. B. 100 statt 105, 25 statt 30), einrasten
+    if (e.wandDaten && plan.hw) for (const m of plan.marks || []) { if (!m.h || istOe(m.t)) continue; const std = +((SYMK[m.t] || [])[6] || 0); const ist = +m.h; const z = [...new Set([std, 30, 105, 115].filter((v) => v > 0))].find((v) => v !== ist && Math.abs(ist - v) <= 15); if (z != null) { m.h = String(z); m.y = yAusCm(plan, z); } }
     let werkzeug = (plan.marks || []).length ? "zeiger" : decke ? "auslass" : "sd1", sel = null, verlauf = [], messen = false, zonen = !decke && !!(e.plan && e.plan.b && e.plan.hw), wanneModus = false; if (!plan.kal) plan.kal = { ...KAL0 };
     const merken = () => { verlauf.push(JSON.stringify(plan)); if (verlauf.length > 40) verlauf.shift(); };
     return new Promise((fertig) => {
@@ -1065,7 +1067,7 @@
         if (linie) { const [x, y] = pos(ev); if (linie === "wl") plan.wanne.l = x; else if (linie === "wr") plan.wanne.r = x; else plan.kal[linie] = linie === "l" || linie === "r" ? x : y; zeichne(); return; }
         if (!drag && !strich) return; const [x, y] = pos(ev); bewegt = true;
         if (drag && istOe(drag.t)) { drag.x = x; if (istFenster(drag.t) && plan.hw) { const k = plan.kal || KAL0; const mitteCm = ((k.u - y) / (k.u - k.o)) * plan.hw * 100; drag.br = Math.max(0, Math.round((mitteCm - drag.hh / 2) / 5) * 5); } zeichne(); return; }
-        if (drag) { drag.x = x; drag.y = y; if (e.wandDaten && plan.hw) { const lg = lage(plan, drag); if (lg.hoehe != null && drag.h) drag.h = String(Math.max(0, Math.round(lg.hoehe / 5) * 5)); } zeichne(); } else { strich.push([x, y]); zeichne(); }
+        if (drag) { drag.x = x; drag.y = y; if (e.wandDaten && plan.hw) { const lg = lage(plan, drag); if (lg.hoehe != null && drag.h) { let hc = Math.max(0, Math.round(lg.hoehe / 5) * 5); const std = +((SYMK[drag.t] || [])[6] || 0); const ziele = [...new Set([std, 30, 105, 115].filter((v) => v > 0))]; const z = ziele.find((v) => Math.abs(lg.hoehe - v) <= 25); if (z != null) { hc = z; drag.y = yAusCm(plan, z); } drag.h = String(hc); } } zeichne(); } else { strich.push([x, y]); zeichne(); }
       });
       const los = () => { linie = null; drag = null; if (strich && strich.length < 2) plan.striche.pop(); strich = null; };
       svg.addEventListener("pointerup", los); svg.addEventListener("pointercancel", los);
@@ -1326,7 +1328,7 @@
   function einstSeite(el) {
     const e = einst();
     const pb = preiseBuero(), kb = kundenBuero();
-    el.innerHTML = `<h1>⚙️ Einstellungen</h1><p class="muted" style="margin-top:-6px">App-Version <b>26</b> (19.12.2026) – steht hier eine kleinere Zahl: App ganz schließen und neu öffnen.</p><div class="card"><h3>💶 Preise fürs Schnell-Angebot</h3><p class="muted">${pb ? `Aus deinem Büro, Stand ${dDE(kb.stand)} · Anfahrt ${eur(pb.anfahrt)} · ${pb.kleinunternehmer ? "Kleinunternehmer (keine USt)" : "mit 19 % USt"}.` : "Noch keine Preise auf diesem Gerät."} Preise änderst du am Mac (Einstellungen → Preise). Sie kommen mit „🔄 Kunden aus dem Büro laden“ – privat über deine iCloud, nicht übers Internet.</p></div>
+    el.innerHTML = `<h1>⚙️ Einstellungen</h1><p class="muted" style="margin-top:-6px">App-Version <b>27</b> (19.12.2026) – steht hier eine kleinere Zahl: App ganz schließen und neu öffnen.</p><div class="card"><h3>💶 Preise fürs Schnell-Angebot</h3><p class="muted">${pb ? `Aus deinem Büro, Stand ${dDE(kb.stand)} · Anfahrt ${eur(pb.anfahrt)} · ${pb.kleinunternehmer ? "Kleinunternehmer (keine USt)" : "mit 19 % USt"}.` : "Noch keine Preise auf diesem Gerät."} Preise änderst du am Mac (Einstellungen → Preise). Sie kommen mit „🔄 Kunden aus dem Büro laden“ – privat über deine iCloud, nicht übers Internet.</p></div>
       <div class="card"><h3>🔒 PIN</h3><p class="muted">Die App fragt beim Öffnen und nach ${SPERR_MIN} Minuten Pause nach deiner PIN.</p><button class="btn" data-a="pinneu">PIN ändern</button></div>
       <div class="card"><label class="row"><input type="checkbox" data-e="sprache"> App sagt nach jeder Ansage, was sie gespeichert hat</label></div>
       <div class="card"><h3>Gut zu wissen</h3><p class="muted">Alle Aufmaße und Fotos bleiben nur auf diesem Gerät, bis du sie ans Büro sendest. Die App funktioniert ohne Internet. Speicher: <span class="spe">…</span></p></div>`;
