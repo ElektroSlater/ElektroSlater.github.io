@@ -917,7 +917,18 @@
       return r;
     }
   }
+  // Ältere Wand-Skizzen: Tür/Fenster waren fest ins Bild gezeichnet → beim Öffnen in verschiebbare Symbole umwandeln (19.12.2026)
+  async function oeMigrieren(p, e) {
+    const w = e.wandDaten; if (!w || !Array.isArray(w.oeff)) return;
+    const marks = (e.plan && e.plan.marks) || []; const da = new Set(marks.filter((m) => m.oid).map((m) => m.oid));
+    const fehlen = w.oeff.filter((o) => BEWEGLICH.includes(o.art) && (!o.id || !da.has(o.id)));
+    if (!fehlen.length) return;
+    const bild = await wandBild(w); const fid = e.fotoId || uid(); delete urlCache[fid]; await DB.fotoPut({ id: fid, projektId: p.id, blob: bild.blob }); e.fotoId = fid;
+    e.plan = e.plan || { marks: [], striche: [] }; e.plan.b = w.b / 100; e.plan.hw = w.hw / 100; e.plan.kal = bild.kal;
+    for (const o of fehlen) { o.id = o.id || uid(); const tuer = o.art === "tuer"; e.plan.marks.push({ id: uid(), oid: o.id, t: tuer ? (o.b >= 150 ? "oe_tuer2" : "oe_tuer") : "oe_fenster", x: xAusCm(e.plan, (o.x || 0) + o.b / 2), y: yAusCm(e.plan, tuer ? 0 : o.br || 0), b: o.b, hh: o.h || (tuer ? 201 : 130), br: tuer ? 0 : o.br || 0 }); }
+  }
   async function planEditor(p, e) {
+    try { await oeMigrieren(p, e); } catch (err) { console.warn("Migration Tür/Fenster", err); }
     const f = await DB.foto(e.fotoId); if (!f) return false;
     const url = URL.createObjectURL(f.blob); const bild = new Image(); bild.src = url; await new Promise((r) => { bild.onload = bild.onerror = r; });
     const W = 1000, H = Math.round((1000 * bild.naturalHeight) / bild.naturalWidth) || 750;
@@ -944,9 +955,10 @@
       $('[data-a="symgr"]', d).onclick = (ev) => { const e2 = einst(); const r = ["k", "m", "g"]; e2.symGr = r[(r.indexOf(e2.symGr || "k") + 1) % 3]; einstSpeichern(e2); ev.currentTarget.textContent = "⚪ " + SYM_GR[e2.symGr][1]; zeichne(); toast("Symbole: " + SYM_GR[e2.symGr][1]); };
       $('[data-a="hand"]', d).onclick = (ev) => { hand = !hand; svg.style.pointerEvents = hand ? "none" : ""; ev.currentTarget.classList.toggle("on", hand); toast(hand ? "✋ Wand verschieben – zum Einzeichnen nochmal ✋ tippen" : "✏️ Einzeichnen"); };
       const palette = () => {
-        $(".pe-pal", d).innerHTML = `<button data-t="stift" title="Stift">✏️<small>Stift / Kringel</small></button>` + SYM.filter((x) => x[5] === gruppe).map(([k, l, n, bg, fg]) => `<button data-t="${k}">${istOe(k) ? `<i style="background:${bg};color:${fg}">${esc(l)}</i>` : `<i class="gl">${glyphIcon(k)}</i>`}<small>${esc(n)}</small></button>`).join("");
+        $(".pe-pal", d).innerHTML = `<button data-t="zeiger" title="Nur verschieben">✋<small>Nur verschieben</small></button><button data-t="stift" title="Stift">✏️<small>Stift / Kringel</small></button>` + SYM.filter((x) => x[5] === gruppe).map(([k, l, n, bg, fg]) => `<button data-t="${k}">${istOe(k) ? `<i style="background:${bg};color:${fg}">${esc(l)}</i>` : `<i class="gl">${glyphIcon(k)}</i>`}<small>${esc(n)}</small></button>`).join("");
         $$("[data-g]", d).forEach((b) => b.classList.toggle("on", b.dataset.g === gruppe));
-        $$("[data-t]", d).forEach((b) => (b.onclick = () => { werkzeug = b.dataset.t; sel = null; zeichne(); }));
+        // nochmal antippen = abwählen → „Nur verschieben“ (Tippen setzt dann nichts Neues) – Wunsch User 19.12.2026
+        $$("[data-t]", d).forEach((b) => (b.onclick = () => { werkzeug = werkzeug === b.dataset.t && b.dataset.t !== "zeiger" ? "zeiger" : b.dataset.t; sel = null; if (werkzeug === "zeiger") toast("✋ Nur verschieben: Teil antippen und ziehen – es wird nichts Neues gesetzt"); zeichne(); }));
       };
       const zeichne = () => {
         const k = plan.kal, sw = W * (messen ? 0.005 : 0.0025), fa = messen ? "#00e5ff" : "rgba(0,229,255,.55)";
@@ -1022,14 +1034,23 @@
         ev.preventDefault(); svg.setPointerCapture(ev.pointerId); const [x, y] = pos(ev); bewegt = false;
         if (messen && bad && plan.wanne) { const dl = Math.abs(x - plan.wanne.l), dr = Math.abs(x - plan.wanne.r); if (Math.min(dl, dr) < 0.04) { merken(); linie = dl < dr ? "wl" : "wr"; return; } }
         if (messen) { const k = plan.kal; const ab = [["l", Math.abs(x - k.l)], ["r", Math.abs(x - k.r)], ["o", Math.abs(y - k.o)], ["u", Math.abs(y - k.u)]].sort((a, b) => a[1] - b[1])[0]; if (ab[1] < 0.08) { merken(); linie = ab[0]; } return; }
-        const g = ev.target.closest("[data-m]");
+        let g = ev.target.closest("[data-m]");
+        if (!g && werkzeug !== "stift") { // nichts direkt getroffen: nächstes vorhandenes Teil in Fingernähe suchen (19.12.2026)
+          const tol = 0.035; let best = null, bd = 1e9;
+          for (const m of plan.marks) {
+            if (istOe(m.t)) { const r = oeRect(plan, m); if (r && x >= r.x - 0.01 && x <= r.x + r.w + 0.01 && y >= r.y - 0.01 && y <= r.y + r.h + 0.01) { const dd = Math.abs(x - m.x) * 0.5; if (dd < bd) { bd = dd; best = m; } } continue; }
+            const dd = Math.hypot(x - m.x, (y - m.y) * (H / W)); if (dd < tol && dd < bd) { bd = dd; best = m; }
+          }
+          if (best) g = svg.querySelector(`[data-m="${best.id}"]`) || { dataset: { m: best.id } };
+        }
         const gm = g && plan.marks.find((m) => m.id === g.dataset.m);
-        if (g && werkzeug !== "stift" && !(gm && istMb(gm.t) && !istMb(werkzeug) && werkzeug !== sel)) { merken(); sel = g.dataset.m; drag = plan.marks.find((m) => m.id === sel); zeichne(); return; }
+        if (g && werkzeug !== "stift" && (werkzeug === "zeiger" || !(gm && istMb(gm.t) && !istMb(werkzeug) && werkzeug !== sel))) { merken(); sel = g.dataset.m; drag = plan.marks.find((m) => m.id === sel); zeichne(); return; }
+        if (werkzeug === "zeiger") { sel = null; zeichne(); return; } // Nur verschieben: daneben tippen = abwählen, nichts Neues
         if (werkzeug === "stift") { merken(); strich = [[x, y]]; plan.striche.push(strich); return; }
         if (istOe(werkzeug)) {
           if (!plan.b || !plan.hw) { toast("Für Türen/Fenster erst die Wandmaße: „📏 Wand vermessen“ (Breite + Höhe)"); messen = true; zeichne(); return; }
           merken(); const d0 = OE_DEF[werkzeug]; const m = { id: uid(), t: werkzeug, x, y: yAusCm(plan, 0), b: d0.b, hh: d0.hh, br: d0.br };
-          plan.marks.push(m); sel = m.id; drag = m; zeichne(); return;
+          plan.marks.push(m); sel = m.id; drag = m; werkzeug = "zeiger"; toast(`${istFenster(m.t) ? "Fenster" : "Tür"} gesetzt – zum Verschieben einfach antippen und ziehen`); zeichne(); return;
         }
         merken(); const m = { id: uid(), t: werkzeug, x, y, h: decke ? "" : (SYMK[werkzeug] || [])[6] || "" };
         if (e.wandDaten && m.h) m.y = yAusCm(plan, +m.h);
