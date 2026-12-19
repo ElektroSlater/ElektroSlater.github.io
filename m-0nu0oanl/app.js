@@ -1055,7 +1055,13 @@
           <div class="pe-sel"></div></div>
         <div class="pe-gr">${(decke ? DECKE_GRUPPEN : SYM_GRUPPEN).map((g) => `<button data-g="${esc(g)}">${esc(g)}</button>`).join("")}</div>
         <div class="pe-pal"></div>`;
-      const svg = $("svg", d), selBox = $(".pe-sel", d); let gruppe = decke ? "Licht" : SYM_GRUPPEN[0];
+      const svg = $("svg", d), selBox = $(".pe-sel", d);
+      // Hinweis „weiter wischen“, solange unten noch etwas versteckt ist (iPad zeigt keinen Scrollbalken)
+      const mehrPruefen = (box) => { const mehr = box.scrollHeight - box.clientHeight - box.scrollTop > 6; d.classList.toggle(box === selBox ? "sel-mehr" : "pal-mehr", mehr); };
+      selBox.addEventListener("scroll", () => mehrPruefen(selBox)); new MutationObserver(() => requestAnimationFrame(() => mehrPruefen(selBox))).observe(selBox, { childList: true, subtree: true });
+      const palBox = $(".pe-pal", d); palBox.addEventListener("scroll", () => mehrPruefen(palBox)); new MutationObserver(() => requestAnimationFrame(() => mehrPruefen(palBox))).observe(palBox, { childList: true });
+      window.addEventListener("resize", () => { mehrPruefen(selBox); mehrPruefen(palBox); });
+      let gruppe = decke ? "Licht" : SYM_GRUPPEN[0];
       // Wand so groß wie möglich + Zoom + Hand zum Verschieben
       const buehne = $(".pe-buehne", d), pimg = $(".pe-wrap img", d); let zoom = 1, hand = false;
       const passen = () => { const bw = buehne.clientWidth - 12, bh = buehne.clientHeight - 12; const basis = Math.max(120, Math.min(bw, bh * (W / H))); pimg.style.width = Math.round(basis * zoom) + "px"; buehne.classList.toggle("gross", zoom > 1.01); };
@@ -1115,7 +1121,11 @@
         $$("[data-h]", selBox).forEach((b) => (b.onclick = () => { merken(); m.h = b.dataset.h; if (e.wandDaten && m.h) m.y = yAusCm(plan, +m.h); zeichne(); }));
         if (m && istKombi(m.t)) {
           const ein = m.ein || [];
-          selBox.insertAdjacentHTML("beforeend", `<div class="pe-gruppe pe-kombi"><b>🧩 Rahmen ${ein.length}-fach ${m.quer ? "waagrecht" : "senkrecht"}:</b> ${ein.map((t, i) => `<button data-kx="${i}" title="Einsatz entfernen">${i + 1}. ${esc(kombiName(t))} ✕</button>`).join("") || `<span class="muted">noch leer</span>`}<button data-a="kquer">${m.quer ? "↕ senkrecht" : "↔ waagrecht"}</button></div><div class="pe-gruppe pe-kombi">➕ Einsatz ${m.quer ? "rechts" : "unten"} dazu: ${KOMBI_EIN.map(([t, n]) => `<button data-ke="${t}">${esc(n)}</button>`).join("")}</div>`);
+          selBox.insertAdjacentHTML("afterbegin", `<div class="pe-kbox"><div class="pe-ktitel">🧩 Rahmen ${ein.length}-fach – <b>1. antippen, was hinein soll</b> (kommt ${m.quer ? "rechts" : "unten"} dazu):</div>
+            <div class="pe-kwahl">${KOMBI_EIN.map(([t, n]) => `<button data-ke="${t}"><i class="gl">${glyphIcon(t)}</i><small>${esc(n)}</small></button>`).join("")}</div>
+            <div class="pe-ktitel">2. Im Rahmen (${m.quer ? "von links nach rechts" : "von oben nach unten"}) – antippen = herausnehmen:</div>
+            <div class="pe-kdrin">${ein.map((t, i) => `<button data-kx="${i}" title="herausnehmen"><i class="gl">${glyphIcon(t)}</i><small>${i + 1}. ${esc(kombiName(t))} ✕</small></button>`).join("") || `<span class="muted">noch leer – oben antippen</span>`}<button data-a="kquer" class="pe-kdreh">${m.quer ? "↕ senkrecht stellen" : "↔ waagrecht stellen"}</button></div></div>`);
+          selBox.scrollTop = 0;
           const neuH = () => { if (e.wandDaten && plan.hw) { const z = kombiStd(m); m.h = String(z); m.y = yAusCm(plan, z); } };
           $$("[data-ke]", selBox).forEach((b) => (b.onclick = () => { if ((m.ein || []).length >= 5) { toast("Mehr als 5-fach gibt es nicht – zweiten Rahmen setzen"); return; } merken(); m.ein = [...(m.ein || []), b.dataset.ke]; neuH(); zeichne(); }));
           $$("[data-kx]", selBox).forEach((b) => (b.onclick = () => { merken(); m.ein = (m.ein || []).filter((_, i) => i !== +b.dataset.kx); neuH(); zeichne(); }));
@@ -1173,7 +1183,7 @@
         }
         merken(); const m = { id: uid(), t: werkzeug, x, y, h: decke ? "" : (SYMK[werkzeug] || [])[6] || "" };
         if (KOMBI_VOR[m.t]) { const v = KOMBI_VOR[m.t]; m.t = v[0]; m.ein = [...v[1]]; if (v[2]) m.quer = true; }
-        else if (istKombi(m.t)) { m.ein = [m.t === "kombi" ? "sch1" : "sd1"]; setTimeout(() => toast("🧩 Kombination: unten Einsätze von oben nach unten antippen"), 300); }
+        else if (istKombi(m.t)) { m.ein = [m.t === "kombi" ? "sch1" : "sd1"]; setTimeout(() => toast("🧩 Kombination gesetzt – im Feld daneben antippen, was hinein soll"), 300); }
         if (istKombi(m.t) && !decke) m.h = String(kombiStd(m));
         if (e.wandDaten && m.h) m.y = yAusCm(plan, +m.h);
         const kam = e.wandDaten && (e.wandDaten.oeff || []).find((o) => { const lg = lage(plan, m); return o.art === "kamin" && lg.links != null && lg.links >= o.x - 10 && lg.links <= o.x + o.b + 10; });
@@ -1438,7 +1448,7 @@
   function einstSeite(el) {
     const e = einst();
     const pb = preiseBuero(), kb = kundenBuero();
-    el.innerHTML = `<h1>⚙️ Einstellungen</h1><p class="muted" style="margin-top:-6px">App-Version <b>30</b> (19.12.2026) – steht hier eine kleinere Zahl: App ganz schließen und neu öffnen.</p><div class="card"><h3>💶 Preise fürs Schnell-Angebot</h3><p class="muted">${pb ? `Aus deinem Büro, Stand ${dDE(kb.stand)} · Anfahrt ${eur(pb.anfahrt)} · ${pb.kleinunternehmer ? "Kleinunternehmer (keine USt)" : "mit 19 % USt"}.` : "Noch keine Preise auf diesem Gerät."} Preise änderst du am Mac (Einstellungen → Preise). Sie kommen mit „🔄 Kunden aus dem Büro laden“ – privat über deine iCloud, nicht übers Internet.</p></div>
+    el.innerHTML = `<h1>⚙️ Einstellungen</h1><p class="muted" style="margin-top:-6px">App-Version <b>32</b> (19.12.2026) – steht hier eine kleinere Zahl: App ganz schließen und neu öffnen.</p><div class="card"><h3>💶 Preise fürs Schnell-Angebot</h3><p class="muted">${pb ? `Aus deinem Büro, Stand ${dDE(kb.stand)} · Anfahrt ${eur(pb.anfahrt)} · ${pb.kleinunternehmer ? "Kleinunternehmer (keine USt)" : "mit 19 % USt"}.` : "Noch keine Preise auf diesem Gerät."} Preise änderst du am Mac (Einstellungen → Preise). Sie kommen mit „🔄 Kunden aus dem Büro laden“ – privat über deine iCloud, nicht übers Internet.</p></div>
       <div class="card"><h3>🔒 PIN</h3><p class="muted">Die App fragt beim Öffnen und nach ${SPERR_MIN} Minuten Pause nach deiner PIN.</p><button class="btn" data-a="pinneu">PIN ändern</button></div>
       <div class="card"><label class="row"><input type="checkbox" data-e="sprache"> App sagt nach jeder Ansage, was sie gespeichert hat</label></div>
       <div class="card"><h3>Gut zu wissen</h3><p class="muted">Alle Aufmaße und Fotos bleiben nur auf diesem Gerät, bis du sie ans Büro sendest. Die App funktioniert ohne Internet. Speicher: <span class="spe">…</span></p></div>`;

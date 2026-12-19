@@ -221,3 +221,31 @@ input.fehlt { border: 2px solid var(--bad); background: rgba(255,107,74,.08); }
 /* v30: Kombination */
 .pe-kombi button { font-size: 12.5px; padding: 5px 8px; }
 .pe-kombi button[data-kx] { background: #24364f; border-color: #4c9aff; }
+/* v31: Kombination – Einsätze groß und oben */
+.pe-kbox { flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 12px; background: rgba(76,154,255,.12); border: 1px solid #4c9aff; }
+.pe-ktitel { font-size: 13.5px; } .pe-ktitel b { color: var(--volt); }
+.pe-kwahl, .pe-kdrin { display: flex; flex-wrap: wrap; gap: 6px; align-items: stretch; }
+.pe-kwahl button, .pe-kdrin button { width: 66px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 2px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg3); cursor: pointer; }
+.pe-kwahl button:active { background: var(--volt); }
+.pe-kdrin button[data-kx] { border-color: #4c9aff; background: #24364f; }
+.pe-kwahl i.gl, .pe-kdrin i.gl { height: 28px; display: flex; align-items: center; } .pe-kwahl i.gl svg, .pe-kdrin i.gl svg { height: 28px; width: auto; }
+.pe-kwahl small, .pe-kdrin small { font-size: 10px; line-height: 1.15; text-align: center; }
+.pe-kdrin .pe-kdreh { width: auto; padding: 6px 10px; font-size: 13px; }
+.pe-sel { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+@media (min-width: 700px) and (min-aspect-ratio: 1/1) {
+  .pe { grid-template-rows: auto auto minmax(90px, 1fr) minmax(0, auto); }
+  .pe-sel { max-height: 58vh; min-height: 0; }
+}
+/* v32: Auswahl im Querformat unter der Wand + deutlicher Scroll-Hinweis */
+.pe-sel::-webkit-scrollbar, .pe-pal::-webkit-scrollbar { width: 10px; } .pe-sel::-webkit-scrollbar-thumb, .pe-pal::-webkit-scrollbar-thumb { background: #ffd23c; border-radius: 99px; }
+.pe.sel-mehr::after, .pe.pal-mehr::before { position: absolute; z-index: 6; pointer-events: none; padding: 5px 12px; border-radius: 99px; background: #ffd23c; color: #111; font-weight: 800; font-size: 13px; box-shadow: 0 2px 10px rgba(0,0,0,.5); animation: pe-wipp 1.4s ease-in-out infinite; }
+.pe.sel-mehr::after { content: "⌄ weiter nach unten wischen"; left: 50%; bottom: 10px; transform: translateX(-50%); }
+@keyframes pe-wipp { 0%, 100% { margin-bottom: 0; } 50% { margin-bottom: 5px; } }
+@media (min-width: 700px) and (min-aspect-ratio: 1/1) {
+  .pe { grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "top top" "buehne gr" "buehne pal" "sel pal"; position: fixed; }
+  .pe-sel { grid-area: sel; max-height: 36vh; border-left: 0; border-top: 1px solid var(--line); }
+  .pe-pal { grid-row: 3 / 5; }
+  .pe-kwahl button, .pe-kdrin button { width: 70px; }
+  .pe.sel-mehr::after { left: calc((100% - 290px) / 2); }
+  .pe.pal-mehr::before { content: "⌄ mehr Symbole"; right: 70px; bottom: 10px; }
+}
