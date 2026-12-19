@@ -846,7 +846,7 @@
     const fid = e.fotoId || uid(); delete urlCache[fid]; await DB.fotoPut({ id: fid, projektId: p.id, blob: bild.blob });
     e.fotoId = fid; e.wandDaten = w; e.wand = w.wand; e.text = `📐 Wand ${w.wand} – ${mDE(w.b / 100)} × ${mDE(w.hw / 100)} m${w.oeff.length ? ", " + w.oeff.map((o) => OEFF[o.art]).join(", ") : ""}`;
     e.plan = e.plan || { marks: [], striche: [] }; e.plan.b = w.b / 100; e.plan.hw = w.hw / 100; e.plan.kal = bild.kal; e.plan.oeffW = (w.oeff || []).filter((o) => o.art !== "wanne" && !BEWEGLICH.includes(o.art)).map((o) => ({ x: o.x, b: o.b }));
-    e.plan.marks = (e.plan.marks || []).filter((m) => !m.oid);
+    e.plan.marks = (e.plan.marks || []).filter((m) => !m.oid); e.plan.bildV = 26;
     for (const o of w.oeff || []) if (BEWEGLICH.includes(o.art)) { o.id = o.id || uid(); const tuer = o.art === "tuer"; e.plan.marks.push({ id: uid(), oid: o.id, t: tuer ? (o.b >= 150 ? "oe_tuer2" : "oe_tuer") : "oe_fenster", x: xAusCm(e.plan, (o.x || 0) + o.b / 2), y: yAusCm(e.plan, tuer ? 0 : o.br || 0), b: o.b, hh: o.h || (tuer ? 201 : 130), br: tuer ? 0 : o.br || 0 }); }
     const wn = w.oeff.find((o) => o.art === "wanne"); if (wn) e.plan.wanne = { l: bild.kal.l + (wn.x / w.b) * (bild.kal.r - bild.kal.l), r: bild.kal.l + ((wn.x + wn.b) / w.b) * (bild.kal.r - bild.kal.l) }; else delete e.plan.wanne;
     return e;
@@ -922,9 +922,11 @@
     const w = e.wandDaten; if (!w || !Array.isArray(w.oeff)) return;
     const marks = (e.plan && e.plan.marks) || []; const da = new Set(marks.filter((m) => m.oid).map((m) => m.oid));
     const fehlen = w.oeff.filter((o) => BEWEGLICH.includes(o.art) && (!o.id || !da.has(o.id)));
-    if (!fehlen.length) return;
+    // Wand-Bilder aus älteren Versionen haben Tür/Fenster fest eingezeichnet → einmal neu zeichnen (ohne Tür/Fenster), auch wenn Symbole schon da sind
+    const altesBild = !(e.plan && e.plan.bildV >= 26);
+    if (!fehlen.length && !altesBild) return;
     const bild = await wandBild(w); const fid = e.fotoId || uid(); delete urlCache[fid]; await DB.fotoPut({ id: fid, projektId: p.id, blob: bild.blob }); e.fotoId = fid;
-    e.plan = e.plan || { marks: [], striche: [] }; e.plan.b = w.b / 100; e.plan.hw = w.hw / 100; e.plan.kal = bild.kal;
+    e.plan = e.plan || { marks: [], striche: [] }; e.plan.b = w.b / 100; e.plan.hw = w.hw / 100; e.plan.kal = bild.kal; e.plan.bildV = 26;
     for (const o of fehlen) { o.id = o.id || uid(); const tuer = o.art === "tuer"; e.plan.marks.push({ id: uid(), oid: o.id, t: tuer ? (o.b >= 150 ? "oe_tuer2" : "oe_tuer") : "oe_fenster", x: xAusCm(e.plan, (o.x || 0) + o.b / 2), y: yAusCm(e.plan, tuer ? 0 : o.br || 0), b: o.b, hh: o.h || (tuer ? 201 : 130), br: tuer ? 0 : o.br || 0 }); }
   }
   async function planEditor(p, e) {
@@ -935,14 +937,14 @@
     const plan = JSON.parse(JSON.stringify(e.plan || { marks: [], striche: [] })); let wand = e.wand || "";
     const decke = !!e.deckeDaten; if (decke) { plan.decke = true; if (!plan.b) { plan.b = e.deckeDaten.l / 100; plan.hw = e.deckeDaten.b / 100; plan.kal = e.deckeDaten.kal; } }
     const bad = istBad((p.raeume.find((r) => r.id === e.raumId) || {}).name);
-    let werkzeug = decke ? "auslass" : "sd1", sel = null, verlauf = [], messen = false, zonen = !decke && !!(e.plan && e.plan.b && e.plan.hw), wanneModus = false; if (!plan.kal) plan.kal = { ...KAL0 };
+    let werkzeug = (plan.marks || []).length ? "zeiger" : decke ? "auslass" : "sd1", sel = null, verlauf = [], messen = false, zonen = !decke && !!(e.plan && e.plan.b && e.plan.hw), wanneModus = false; if (!plan.kal) plan.kal = { ...KAL0 };
     const merken = () => { verlauf.push(JSON.stringify(plan)); if (verlauf.length > 40) verlauf.shift(); };
     return new Promise((fertig) => {
       const d = document.createElement("div"); d.className = "pe"; document.body.appendChild(d);
       d.innerHTML = `<div class="pe-top"><button class="btn sm" data-a="abbr">Abbrechen</button>${decke ? `<span class="pe-titel">💡 Decke (von oben)</span><button class="btn sm" data-a="dmass">📐 Raummaße</button>` : `<span class="pe-wand">Wand: ${["", "1", "2", "3", "4", "5", "6"].map((w) => `<button data-w="${w}">${w || "–"}</button>`).join("")}</span>${e.wandDaten ? `<button class="btn sm" data-a="wmass">📐 Maße/Tür</button>` : `<button class="btn sm" data-a="mess">📏 Wand vermessen</button>`}<button class="btn sm" data-a="zonen">🧭 Zonen</button>`}<button class="btn sm" data-a="undo">↶</button><button class="btn sm volt" data-a="ok">✔ Fertig</button></div>
         <div class="pe-hilfe">${decke ? "1. Lampe oder Möbel unten wählen → 2. in den Raum tippen → 3. verschieben. Lampe antippen = Name (z. B. Esstisch), Licht-Buchstabe, in die Raummitte." : `1. Symbol unten wählen → 2. auf die ${e.wandDaten ? "Wand" : "Foto-Stelle"} tippen → 3. mit Finger/Stift verschieben. Antippen = Höhe, Licht-Gruppe, löschen.`}</div>
         <div class="pe-mitte"><div class="pe-buehne"><div class="pe-wrap"><img src="${url}" alt=""><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"></svg></div></div>
-          <div class="pe-zoom"><button data-z="1.4" title="Vergrößern">🔍＋</button><button data-z="0.714" title="Verkleinern">🔍−</button><button data-a="hand" title="Wand verschieben">✋</button><button data-a="symgr" title="Symbolgröße">⚪ ${(SYM_GR[einst().symGr] || SYM_GR.k)[1]}</button></div>
+          <div class="pe-zoom"><button data-z="1.4" title="Vergrößern">🔍＋</button><button data-z="0.714" title="Verkleinern">🔍−</button><button data-a="hand" title="Ansicht verschieben (Bild bewegen)">🔍↔</button><button data-a="symgr" title="Symbolgröße">⚪ ${(SYM_GR[einst().symGr] || SYM_GR.k)[1]}</button></div>
           <div class="pe-sel"></div></div>
         <div class="pe-gr">${(decke ? DECKE_GRUPPEN : SYM_GRUPPEN).map((g) => `<button data-g="${esc(g)}">${esc(g)}</button>`).join("")}</div>
         <div class="pe-pal"></div>`;
@@ -953,12 +955,12 @@
       const beiGroesse = () => passen(); window.addEventListener("resize", beiGroesse); setTimeout(passen, 0);
       $$("[data-z]", d).forEach((b) => (b.onclick = () => { zoom = Math.min(4, Math.max(1, zoom * +b.dataset.z)); if (zoom < 1.05) zoom = 1; passen(); }));
       $('[data-a="symgr"]', d).onclick = (ev) => { const e2 = einst(); const r = ["k", "m", "g"]; e2.symGr = r[(r.indexOf(e2.symGr || "k") + 1) % 3]; einstSpeichern(e2); ev.currentTarget.textContent = "⚪ " + SYM_GR[e2.symGr][1]; zeichne(); toast("Symbole: " + SYM_GR[e2.symGr][1]); };
-      $('[data-a="hand"]', d).onclick = (ev) => { hand = !hand; svg.style.pointerEvents = hand ? "none" : ""; ev.currentTarget.classList.toggle("on", hand); toast(hand ? "✋ Wand verschieben – zum Einzeichnen nochmal ✋ tippen" : "✏️ Einzeichnen"); };
+      $('[data-a="hand"]', d).onclick = (ev) => { hand = !hand; svg.style.pointerEvents = hand ? "none" : ""; ev.currentTarget.classList.toggle("on", hand); toast(hand ? "🔍↔ Ansicht verschieben – Teile sind jetzt gesperrt. Zum Weiterarbeiten nochmal 🔍↔ tippen" : "✏️ Einzeichnen / Verschieben"); };
       const palette = () => {
-        $(".pe-pal", d).innerHTML = `<button data-t="zeiger" title="Nur verschieben">✋<small>Nur verschieben</small></button><button data-t="stift" title="Stift">✏️<small>Stift / Kringel</small></button>` + SYM.filter((x) => x[5] === gruppe).map(([k, l, n, bg, fg]) => `<button data-t="${k}">${istOe(k) ? `<i style="background:${bg};color:${fg}">${esc(l)}</i>` : `<i class="gl">${glyphIcon(k)}</i>`}<small>${esc(n)}</small></button>`).join("");
+        $(".pe-pal", d).innerHTML = `<button data-t="zeiger" title="Nur verschieben">👆<small>Nur verschieben</small></button><button data-t="stift" title="Stift">✏️<small>Stift / Kringel</small></button>` + SYM.filter((x) => x[5] === gruppe).map(([k, l, n, bg, fg]) => `<button data-t="${k}">${istOe(k) ? `<i style="background:${bg};color:${fg}">${esc(l)}</i>` : `<i class="gl">${glyphIcon(k)}</i>`}<small>${esc(n)}</small></button>`).join("");
         $$("[data-g]", d).forEach((b) => b.classList.toggle("on", b.dataset.g === gruppe));
         // nochmal antippen = abwählen → „Nur verschieben“ (Tippen setzt dann nichts Neues) – Wunsch User 19.12.2026
-        $$("[data-t]", d).forEach((b) => (b.onclick = () => { werkzeug = werkzeug === b.dataset.t && b.dataset.t !== "zeiger" ? "zeiger" : b.dataset.t; sel = null; if (werkzeug === "zeiger") toast("✋ Nur verschieben: Teil antippen und ziehen – es wird nichts Neues gesetzt"); zeichne(); }));
+        $$("[data-t]", d).forEach((b) => (b.onclick = () => { if (hand) { hand = false; svg.style.pointerEvents = ""; const hb = $('[data-a="hand"]', d); if (hb) hb.classList.remove("on"); } werkzeug = werkzeug === b.dataset.t && b.dataset.t !== "zeiger" ? "zeiger" : b.dataset.t; sel = null; if (werkzeug === "zeiger") toast("👆 Nur verschieben: Teil antippen und ziehen – es wird nichts Neues gesetzt"); zeichne(); }));
       };
       const zeichne = () => {
         const k = plan.kal, sw = W * (messen ? 0.005 : 0.0025), fa = messen ? "#00e5ff" : "rgba(0,229,255,.55)";
@@ -1324,7 +1326,7 @@
   function einstSeite(el) {
     const e = einst();
     const pb = preiseBuero(), kb = kundenBuero();
-    el.innerHTML = `<h1>⚙️ Einstellungen</h1><div class="card"><h3>💶 Preise fürs Schnell-Angebot</h3><p class="muted">${pb ? `Aus deinem Büro, Stand ${dDE(kb.stand)} · Anfahrt ${eur(pb.anfahrt)} · ${pb.kleinunternehmer ? "Kleinunternehmer (keine USt)" : "mit 19 % USt"}.` : "Noch keine Preise auf diesem Gerät."} Preise änderst du am Mac (Einstellungen → Preise). Sie kommen mit „🔄 Kunden aus dem Büro laden“ – privat über deine iCloud, nicht übers Internet.</p></div>
+    el.innerHTML = `<h1>⚙️ Einstellungen</h1><p class="muted" style="margin-top:-6px">App-Version <b>26</b> (19.12.2026) – steht hier eine kleinere Zahl: App ganz schließen und neu öffnen.</p><div class="card"><h3>💶 Preise fürs Schnell-Angebot</h3><p class="muted">${pb ? `Aus deinem Büro, Stand ${dDE(kb.stand)} · Anfahrt ${eur(pb.anfahrt)} · ${pb.kleinunternehmer ? "Kleinunternehmer (keine USt)" : "mit 19 % USt"}.` : "Noch keine Preise auf diesem Gerät."} Preise änderst du am Mac (Einstellungen → Preise). Sie kommen mit „🔄 Kunden aus dem Büro laden“ – privat über deine iCloud, nicht übers Internet.</p></div>
       <div class="card"><h3>🔒 PIN</h3><p class="muted">Die App fragt beim Öffnen und nach ${SPERR_MIN} Minuten Pause nach deiner PIN.</p><button class="btn" data-a="pinneu">PIN ändern</button></div>
       <div class="card"><label class="row"><input type="checkbox" data-e="sprache"> App sagt nach jeder Ansage, was sie gespeichert hat</label></div>
       <div class="card"><h3>Gut zu wissen</h3><p class="muted">Alle Aufmaße und Fotos bleiben nur auf diesem Gerät, bis du sie ans Büro sendest. Die App funktioniert ohne Internet. Speicher: <span class="spe">…</span></p></div>`;
@@ -1391,6 +1393,10 @@
   // ---------- Start ----------
   window.addEventListener("hashchange", route);
   dbOpen().then(sperre).then(() => { try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { /* egal */ } route(); });
-  if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
+  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+    const hatteSW = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register("sw.js").then((r) => r.update()).catch(() => {});
+    navigator.serviceWorker.addEventListener("controllerchange", () => { if (hatteSW && !window.__neuGeladen) { window.__neuGeladen = true; location.reload(); } });
+  }
   window.__mobil = { verstehe }; // zum Testen
 })();
