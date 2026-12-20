@@ -24,7 +24,7 @@
 
   // ---------- Datenbank: Projekte (Aufmaße) + Fotos ----------
   let db;
-  const dbOpen = () => new Promise((res, rej) => { const r = indexedDB.open("slater-mobil", 1); r.onupgradeneeded = () => { r.result.createObjectStore("projekte", { keyPath: "id" }); r.result.createObjectStore("fotos", { keyPath: "id" }); }; r.onsuccess = () => { db = r.result; res(); }; r.onerror = () => rej(r.error); });
+  const dbOpen = () => new Promise((res, rej) => { const r = indexedDB.open("slater-mobil", 2); r.onupgradeneeded = () => { for (const n of ["projekte", "fotos", "fahrten", "belege"]) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: "id" }); }; r.onsuccess = () => { db = r.result; db.onversionchange = () => db.close(); res(); }; r.onerror = () => rej(r.error); });
   const rq = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
   const st = (n, m = "readonly") => db.transaction(n, m).objectStore(n);
   const DB = {
@@ -176,15 +176,19 @@
     const [name, arg] = (location.hash.slice(1) || "home").split("/");
     $$(".top nav a").forEach((a) => a.classList.toggle("on", a.dataset.n === name || (name === "projekt" && a.dataset.n === "home") || (name === "pruefen" && a.dataset.n === "home")));
     const main = $("#main"); main.innerHTML = ""; window.scrollTo(0, 0); $$(".unten").forEach((x) => x.remove());
-    const v = { home, projekt: projektSeite, pruefen: pruefSeite, lernen, hilfe, einst: einstSeite, sicher: sicherSeite, geraete: geraeteListe }[name] || (GER.seiten[name] ? (x, a) => geraetSeite(x, name, a) : home);
+    const v = { home, projekt: projektSeite, pruefen: pruefSeite, lernen, hilfe, einst: einstSeite, sicher: sicherSeite, geraete: geraeteListe }[name] || window.SLM.seiten[name] || (GER.seiten[name] ? (x, a) => geraetSeite(x, name, a) : home);
     $$(".top nav a").forEach((a) => a.dataset.n === "geraete" && a.classList.toggle("on", name === "geraete" || !!GER.seiten[name]));
     await v(main, arg ? decodeURIComponent(arg) : undefined);
   }
+
+  // ---------- Werkzeuge für fahrten.js (Fahrten & Belege) ----------
+  window.SLM = { $, $$, esc, uid, dialog, frage, toast, sag, rq, store: (n, w) => st(n, w), DB, dDE, zahl, verkleinern, fotoURL, kName, route: () => route(), kundenSuche: (q) => kundenSuche(q), seiten: {} };
 
   // ---------- Geräte-Anleitungen (aus der Büro-App, geraete.js) ----------
   const GER = { seiten: {} };
   window.App = { esc, register: (n, v) => (GER.seiten[n] = v), refresh: () => route(), all: () => [], get: () => null, settings: () => ({ geraet: {}, firma: {}, steuer: {} }), kundeName: () => "", toast: (t) => alert(t), go: (h) => (location.hash = h), eur: (n) => String(n), dDE: (d) => dDE(d) };
   const GERAETE = [
+    ["fahrtinfo", "📘", "Fahrtenbuch & Belege", "Was trage ich ein? Mit Beispielen"],
     ["duspol", "⚡", "Spannungsprüfer DUSPOL", "Spannung, Phase, FI, Drehfeld, Durchgang"],
     ["anleitung", "📟", "METRALINE MF", "Prüfgerät einstellen und messen"],
     ["echeck", "✅", "E-Check Schritt für Schritt", "Alle Messungen mit dem METRALINE"],
@@ -224,6 +228,8 @@
     const kb = kundenBuero();
     el.innerHTML = `<h1>Guten Tag 👋</h1><p class="muted">Aufmaß beim Kunden – Raum für Raum per Sprache, mit Fotos. Danach schickst du alles ans Büro.</p>
       <div class="kacheln"><a class="kachel volt" href="#" data-a="neu"><span>📐</span><b>Neues Aufmaß</b><small>Kunde wählen, los geht's</small></a>
+      <a class="kachel" href="#fahrten"><span>🚐</span><b>Fahrt eintragen</b><small>Arbeit, Kunde, OBI, privat</small></a>
+      <a class="kachel" href="#belege"><span>📷</span><b>Beleg fotografieren</b><small>Einkauf, Tanken, Essen</small></a>
       <a class="kachel" href="#geraete"><span>🧰</span><b>Geräte-Anleitungen</b><small>Duspol, METRALINE, PeakTech …</small></a>
       <a class="kachel" href="#lernen"><span>📚</span><b>Lernen</b><small>Karteikarten & Quiz</small></a>
       <a class="kachel sicher" href="#sicher"><span>⚡</span><b>Vor dem Arbeiten</b><small>Freischalten – Checkliste, 2 Minuten</small></a></div>

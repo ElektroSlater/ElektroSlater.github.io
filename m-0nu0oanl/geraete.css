@@ -146,3 +146,11 @@
 .geraete .dus-play{flex: none; width: 62px; height: 44px; border-radius: 10px; background: #e02020; display: grid; place-items: center; font-size: 20px;}
 .geraete .dus-vid small{display: block; color: #aeb7c2;}
 .geraete .dus-vid em{font-style: normal; color: #ffd23c; font-size: 14px;}
+.geraete .fi-zeilen{display: grid; gap: 8px; margin: 8px 0;}
+.geraete .fi-z{display: grid; grid-template-columns: 1.4fr 1.4fr auto; gap: 14px; padding: 10px 14px; border-left: 6px solid; border-radius: 10px; background: rgba(255,255,255,.05);}
+.geraete .fi-z small{display: block; color: var(--muted); font-size: 12px;}
+.geraete .fi-z b{font-size: 15px;}
+.geraete .fi-z em{font-style: normal; font-size: 12px; color: #fff; border-radius: 6px; padding: 2px 7px;}
+.geraete .fi-n{margin-top: 10px;}
+.geraete .fi-g{margin-top: 10px;}
+@media (max-width: 600px){.geraete .fi-z{grid-template-columns: 1fr; gap: 6px;}}
