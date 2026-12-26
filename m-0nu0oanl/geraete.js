@@ -2169,7 +2169,7 @@ window.Pruefung = (function () {
 // Ansicht „Passt mein Auto?“ (#automasse): Außenmaße des Ford Transit Custom L1 (Doppelkabine, 2022) mit Bild.
 // Quellen: Fahrzeugschein Felder 18/19/20 (Länge 4972–5120, Breite ohne Spiegel 2032, Höhe 2075);
 // Ford-Betriebsanleitung 08/2020 S. 383/384 (Breite mit Außenspiegeln 2290, Höhe „ohne Antenne“; Antenne vor der Waschanlage abnehmen).
-// Spiegel angeklappt 2080: vanreviewer.co.uk (keine Ford-Angabe). Antenne: vom User am 26.12.2026 gemessen: Stab 55 cm lang, schräg nach hinten,
+// Spiegel angeklappt 2080: vom User am 26.12.2026 nachgemessen. Antenne: vom User am 26.12.2026 gemessen: Stab 55 cm lang, schräg nach hinten,
 // Spitze 30 cm über dem Dach (änderbar: settings.automasse.antenne). Antennenfuß ca. 3 cm hoch, nur aus dem Foto geschätzt.
 (function () {
   const A = window.App, { esc } = A;
@@ -2201,7 +2201,7 @@ window.Pruefung = (function () {
       <line x1="20" y1="${B}" x2="384" y2="${B}" stroke="#3a424c" stroke-width="2"/>
       ${hilf(r - 40, d, 352, d)}${pfeil(346, B - 1, 346, d, BLAU)}<g transform="translate(366 ${(B + d) / 2}) rotate(-90)">${txt(0, 6, m(auf(M.hoch)) + " hoch", 21, BLAU)}</g>
       ${txt(X + 12, d - Math.max(a / 2, 9), `Antenne ${a} cm`, 15, ROT, 800, "start")}
-      ${hilf(sl, y(114), sl, B + 34)}${hilf(sr, y(114), sr, B + 34)}${pfeil(sl, B + 26, sr, B + 26, GRUEN)}${txt(X, B + 50, zu ? `ca. ${m(bs)} Spiegel angeklappt` : `${m(bs)} Spiegel ausgeklappt`, 21, GRUEN)}
+      ${hilf(sl, y(114), sl, B + 34)}${hilf(sr, y(114), sr, B + 34)}${pfeil(sl, B + 26, sr, B + 26, GRUEN)}${txt(X, B + 50, zu ? `${m(bs)} Spiegel angeklappt` : `${m(bs)} Spiegel ausgeklappt`, 21, GRUEN)}
       ${txt(X, B + 72, `${m(M.breit)} nur das Blech, ohne Spiegel`, 15, "#4a535e", 600)}</svg>`;
   }
   // Wagen von der Seite, vorne links; Boden bei y = B, Stoßstange bei x = O
@@ -2250,8 +2250,8 @@ window.Pruefung = (function () {
     return `<svg viewBox="0 0 640 350" class="am-svg" role="img" aria-label="Am Knick der Rampe kommt das Dach höher"><rect width="640" height="350" fill="#fff"/>
       <g transform="rotate(${g} ${vx} ${vy})">${wagen(vx - 101, B)}</g>
       <path d="M0 ${B}H${XK}L640 ${B - (640 - XK) * p / 100}V350H0Z" fill="#aeb6bf"/>
-      <rect x="${XK - 12}" y="14" width="24" height="${B - 210 - 14}" fill="${ROT}"/>${txt(XK + 22, 36, "Garage 2,10 m", 20, ROT, 800, "start")}
-      ${txt(XK + 22, 60, "hier stößt das Dach an", 17, ROT, 700, "start")}${txt(XK, 335, "Knick am Ende der Rampe", 18)}${txt(630, 335, "Rampe", 18, "#14181d", 700, "end")}</svg>`;
+      <rect x="${XK - 12}" y="14" width="24" height="${B - 210 - 14}" fill="${ROT}"/>${txt(XK + 22, 36, "niedrige Decke", 20, ROT, 800, "start")}
+      ${txt(XK + 22, 60, "hier kann das Dach anstoßen", 17, ROT, 700, "start")}${txt(XK, 335, "Knick am Ende der Rampe", 18)}${txt(630, 335, "Rampe", 18, "#14181d", 700, "end")}</svg>`;
   }
 
   const urteil = (h, schild) => schild < h ? ["am-nein", "Nein"] : schild - h < 8 ? ["am-knapp", `Knapp, nur ${String(Math.floor((schild - h) * 10) / 10).replace(".", ",")} cm Luft`] : ["am-ja", "Ja"];
@@ -2259,7 +2259,7 @@ window.Pruefung = (function () {
     const z = (s) => { const o = urteil(M.hoch, s), mit = urteil(M.hoch + ant(), s); return `<tr><td><b class="am-schild">${m(s)}</b></td><td><span class="am-u ${o[0]}">${o[1]}</span></td><td><span class="am-u ${mit[0]}">${mit[1]}</span></td></tr>`; };
     return `<div class="tbl-wrap"><table class="tbl am-tab"><thead><tr><th>Schild</th><th>Antenne ab</th><th>Antenne dran</th></tr></thead><tbody>${[190, 200, 210, 220, 230, 250].map(z).join("")}</tbody></table></div>`;
   }
-  const zahlen = () => `<div class="kpis am-kpis"><div class="kpi"><small>Höhe ohne Antenne</small><b>${m(auf(M.hoch))}</b></div><div class="kpi"><small>Höhe mit Antenne</small><b>${m(auf(M.hoch + ant()))}</b></div><div class="kpi"><small>Breite, Spiegel ausgeklappt</small><b>${m(M.spiegel)}</b></div><div class="kpi"><small>Breite, Spiegel angeklappt</small><b>ca. ${m(M.spiegelZu)}</b></div><div class="kpi"><small>Länge ohne Anhängerkupplung</small><b>${m(M.lang)}</b></div><div class="kpi"><small>Länge mit Anhängerkupplung</small><b>${m(M.langHaken)}</b></div></div>`;
+  const zahlen = () => `<div class="kpis am-kpis"><div class="kpi"><small>Höhe ohne Antenne</small><b>${m(auf(M.hoch))}</b></div><div class="kpi"><small>Höhe mit Antenne</small><b>${m(auf(M.hoch + ant()))}</b></div><div class="kpi"><small>Breite, Spiegel ausgeklappt</small><b>${m(M.spiegel)}</b></div><div class="kpi"><small>Breite, Spiegel angeklappt</small><b>${m(M.spiegelZu)}</b></div><div class="kpi"><small>Länge ohne Anhängerkupplung</small><b>${m(M.lang)}</b></div><div class="kpi"><small>Länge mit Anhängerkupplung</small><b>${m(M.langHaken)}</b></div></div>`;
 
   function render(el) {
     el.innerHTML = `<header class="vh"><div><h2>📏 Passt mein Auto?</h2><p class="muted">Außenmaße von deinem Ford Transit Custom, für Garage, Waschanlage und Baustelle.</p></div>${MOBIL ? "" : `<div class="row wrap"><button class="btn volt" data-a="druck">🖨 Karte fürs Auto drucken</button></div>`}</header>
@@ -2269,17 +2269,19 @@ window.Pruefung = (function () {
       <div class="am-bilder am-zwei"><figure><figcaption>Mit Antenne</figcaption>${dach(true)}</figure><figure><figcaption>Ohne Antenne (Stab abgeschraubt)</figcaption>${dach(false)}</figure></div>
       <div class="card"><h3>📡 Antenne</h3><p>Vorwärts legt sich der Stab nach hinten um. <b>Rückwärts kann er sich verhaken.</b> Vor einer niedrigen Einfahrt deshalb abschrauben.</p>
         ${MOBIL ? "" : `<div class="row wrap"><label class="am-ein">Spitze über dem Dach <input type="number" inputmode="decimal" min="1" max="80" step="0.5" value="${ant()}"> cm</label><button class="btn volt" data-a="antenne">Speichern</button></div>`}</div>
-      <div class="card"><h3>⚠️ Garage 2,10 m mit Rampe</h3><p>Auf ebenem Boden bleiben 2,5 cm Luft. Am Knick der Rampe reicht das oft nicht: Bei 10 % Gefälle kommt das Dach dort rund <b>${Math.round(knick(10))} cm</b> höher.</p><div class="am-bilder am-eins"><figure>${rampe()}</figure></div>
-        <ol class="wa-ol"><li>Stab abschrauben.</li><li>Eine zweite Person schaut von der Seite auf Dach und Antennenfuß.</li><li>Zentimeter für Zentimeter fahren. Bei weniger als einem Finger Luft: stopp und zurück.</li><li>Leer steht das Auto höher als beladen. Darum auch leer prüfen.</li></ol></div>
-      <div class="card"><h3>🅿️ Garage und Parkhaus</h3>${garage()}<p class="muted">Bei „knapp“ lieber draußen bleiben: An der Rampe, an Rohren und an Lampen ist oft weniger Platz.</p></div>
-      <div class="card"><h3>🚿 Waschanlage</h3><ol class="wa-ol"><li><b>Schild lesen:</b> Die Höhe muss über ${m(auf(M.hoch))} liegen, am besten ab 2,20 m.</li><li><b>Antenne abschrauben.</b> Das schreibt Ford so vor.</li><li><b>Spiegel anklappen.</b> Dann ist das Auto ca. ${m(M.spiegelZu)} breit. Plane mindestens 2,20 m ein.</li><li><b>Scheibenwischer ausschalten.</b></li><li><b>Personal fragen</b>, ob Transporter und die Anhängerkupplung erlaubt sind.</li></ol></div>
+      <div class="card"><h3>🏠 Deine Garage, 2,10 m hoch</h3><p><b class="am-ja">Passt.</b> Du bist die Rampe schon gefahren, es bleiben knapp 3 cm Luft.</p>
+        <ol class="wa-ol"><li><b>Am besten:</b> Antenne vorher abschrauben, dann berührt nichts.</li><li><b>Antenne vergessen?</b> Vorwärts biegt sie sich nach hinten weg. Rückwärts langsam fahren, da kann sie hängen bleiben.</li><li><b>Auto ganz leer oder etwas auf dem Dach?</b> Dann steht es höher: langsam fahren und schauen.</li></ol></div>
+      <div class="card"><h3>⚠️ Fremde Garage mit Rampe</h3><p>Am Knick der Rampe kommt das Dach höher als auf ebenem Boden. Bei 10 % Gefälle sind das bis zu <b>${Math.round(knick(10))} cm</b>.</p><div class="am-bilder am-eins"><figure>${rampe()}</figure></div>
+        <p>Bei einem Schild mit 2,10 m deshalb erst aussteigen und schauen, oder draußen parken.</p></div>
+      <div class="card"><h3>🅿️ Garage und Parkhaus</h3>${garage()}<p class="muted">Bei „knapp“ in fremden Garagen lieber draußen bleiben: An der Rampe, an Rohren und an Lampen ist oft weniger Platz.</p></div>
+      <div class="card"><h3>🚿 Waschanlage</h3><ol class="wa-ol"><li><b>Schild lesen:</b> Die Höhe muss über ${m(auf(M.hoch))} liegen, am besten ab 2,20 m.</li><li><b>Antenne abschrauben.</b> Das schreibt Ford so vor.</li><li><b>Spiegel anklappen.</b> Dann ist das Auto ${m(M.spiegelZu)} breit.</li><li><b>Scheibenwischer ausschalten.</b></li><li><b>Personal fragen</b>, ob Transporter und die Anhängerkupplung erlaubt sind.</li></ol></div>
       <div class="card"><h3>🚧 Baustelle auf der Autobahn</h3><p>Es zählt die Breite <b>mit</b> Spiegeln, also <b>${m(M.spiegel)}</b>. Steht auf dem Schild für die linke Spur 2,00 m, 2,10 m oder 2,20 m, dann <b>rechts fahren</b>.</p></div>
-      <p class="muted"><small>Höhe, Länge und Breite ohne Spiegel: dein Fahrzeugschein. Breite mit Spiegeln: Ford-Betriebsanleitung. Antenne: von dir gemessen, der Fuß ist aus dem Foto geschätzt. Breite mit angeklappten Spiegeln: von englischen Transporter-Seiten, nicht von Ford. Bitte einmal nachmessen. Das Bild ist eine Zeichnung mit deinen Maßen. Dachträger oder Ladung auf dem Dach kommen dazu.</small></p>`;
+      <p class="muted"><small>Höhe, Länge und Breite ohne Spiegel: dein Fahrzeugschein. Breite mit Spiegeln: Ford-Betriebsanleitung. Antenne: von dir gemessen, der Fuß ist aus dem Foto geschätzt. Breite mit angeklappten Spiegeln: von dir gemessen. Das Bild ist eine Zeichnung mit deinen Maßen. Dachträger oder Ladung auf dem Dach kommen dazu.</small></p>`;
     if (MOBIL) return;
     el.querySelector('[data-a="antenne"]').onclick = async () => { const v = Number(el.querySelector(".am-ein input").value); if (el.querySelector(".am-ein input").value && !(v > 0 && v <= 80)) return A.toast("Bitte eine Zahl zwischen 1 und 80 eingeben"); const s = A.settings(); s.automasse = Object.assign({}, s.automasse, { antenne: v || 0 }); await A.saveSettings(); render(el); A.toast("Gespeichert"); };
     el.querySelector('[data-a="druck"]').onclick = () => window.KistenBild.druck("Passt mein Auto?", `<style>*{-webkit-print-color-adjust:exact;print-color-adjust:exact}.am-karte{border:2px solid #222;border-radius:4mm;padding:5mm;max-width:180mm}.am-karte h1{margin:0 0 3mm}.am-p{display:flex;gap:4mm;align-items:flex-end}.am-p div{flex:400}.am-p div:last-child{flex:560}.am-p svg{width:100%;display:block}.am-karte p{font-size:12pt;margin:2mm 0}</style>
       <div class="am-karte"><h1>Mein Transit: die Maße</h1><div class="am-p"><div>${vorne()}</div><div>${vorne(true)}</div><div>${seite()}</div></div>
-      <p><b>Höhe:</b> ${m(auf(M.hoch))} ohne Antenne, ${m(auf(M.hoch + ant()))} mit Antenne</p><p><b>Garage 1,90 m und 2,00 m:</b> nein. <b>2,10 m:</b> sehr knapp, nur ohne Antenne.</p><p><b>Baustelle, linke Spur 2,00 bis 2,20 m:</b> nein, rechts fahren. Das Auto ist ${m(M.spiegel)} breit.</p><p><b>Waschanlage:</b> Antenne ab, Spiegel an, Wischer aus.</p></div>`);
+      <p><b>Höhe:</b> ${m(auf(M.hoch))} ohne Antenne, ${m(auf(M.hoch + ant()))} mit Antenne</p><p><b>Garage 1,90 m und 2,00 m:</b> nein. <b>2,10 m:</b> sehr knapp, Antenne ab. Die eigene Garage passt.</p><p><b>Baustelle, linke Spur 2,00 bis 2,20 m:</b> nein, rechts fahren. Das Auto ist ${m(M.spiegel)} breit.</p><p><b>Waschanlage:</b> Antenne ab, Spiegel an, Wischer aus.</p></div>`);
   }
   window.AutoMasse = { M, vorne, seite, dach, rampe };
   A.register("automasse", { render });
