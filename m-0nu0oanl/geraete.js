@@ -2164,3 +2164,123 @@ window.Pruefung = (function () {
   } });
   window.__FAHRTINFO = { FAELLE, TABS };
 })();
+
+// ---- views-automasse.js
+// Ansicht „Passt mein Auto?“ (#automasse): Außenmaße des Ford Transit Custom L1 (Doppelkabine, 2022) mit Bild.
+// Quellen: Fahrzeugschein Felder 18/19/20 (Länge 4972–5120, Breite ohne Spiegel 2032, Höhe 2075);
+// Ford-Betriebsanleitung 08/2020 S. 383/384 (Breite mit Außenspiegeln 2290, Höhe „ohne Antenne“; Antenne vor der Waschanlage abnehmen).
+// Spiegel angeklappt 2080: vanreviewer.co.uk (keine Ford-Angabe). Antenne: vom User am 26.12.2026 gemessen: Stab 55 cm lang, schräg nach hinten,
+// Spitze 30 cm über dem Dach (änderbar: settings.automasse.antenne). Antennenfuß ca. 3 cm hoch, nur aus dem Foto geschätzt.
+(function () {
+  const A = window.App, { esc } = A;
+  const M = { hoch: 207.5, breit: 203.2, spiegel: 229, spiegelZu: 208, lang: 497.2, langHaken: 512, stab: 55, antenne: 30, radstand: 293.3 };
+  const MOBIL = !!window.SLM; // läuft auch in Slater Mobil (tools/mobil-geraete.py): dort ohne Druck und ohne Eingabefeld
+  const m = (cm) => (Math.round(cm) / 100).toFixed(2).replace(".", ",") + " m";
+  const ant = () => { const v = Number((A.settings().automasse || {}).antenne); return v > 0 ? v : M.antenne; };
+  const auf = (cm) => Math.ceil(cm - 0.001); // Höhen immer aufrunden
+
+  // Pfeilspitzen als Dreiecke (Safari kennt context-stroke bei Markern nicht überall)
+  const pfeil = (x1, y1, x2, y2, f, k = 9) => { const w = Math.atan2(y2 - y1, x2 - x1), sp = (x, y, r) => `<path d="M${x} ${y}L${x + k * Math.cos(r + 0.42)} ${y + k * Math.sin(r + 0.42)}L${x + k * Math.cos(r - 0.42)} ${y + k * Math.sin(r - 0.42)}Z" fill="${f}"/>`; return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${f}" stroke-width="2.2"/>${sp(x1, y1, w)}${sp(x2, y2, w + Math.PI)}`; };
+  const hilf = (x1, y1, x2, y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#9aa3ae" stroke-width=".9" stroke-dasharray="4 3"/>`;
+  const txt = (x, y, t, s, f = "#14181d", w = 800, a = "middle") => `<text x="${x}" y="${y}" font-size="${s}" font-weight="${w}" fill="${f}" text-anchor="${a}">${esc(t)}</text>`;
+  const BLAU = "#1456c4", ROT = "#c62818", GRUEN = "#0b7a3e";
+
+  // 1 Einheit = 1 cm, Boden bei y = B
+  function vorne(zu) {
+    const a = ant(), B = 290, X = 190, y = (h) => B - h, l = X - M.breit / 2, r = X + M.breit / 2, bs = zu ? M.spiegelZu : M.spiegel, sb = zu ? 13 : 20, sl = X - bs / 2, sr = X + bs / 2, d = y(M.hoch), t = d - a;
+    return `<svg viewBox="0 0 400 382" class="am-svg" role="img" aria-label="Transit von vorne: ${m(bs)} breit mit ${zu ? "angeklappten" : "ausgeklappten"} Spiegeln, ${m(auf(M.hoch))} hoch ohne Antenne"><rect width="400" height="382" fill="#fff"/>
+      <rect x="${l + 6}" y="${y(34)}" width="24" height="34" rx="4" fill="#22262b"/><rect x="${r - 30}" y="${y(34)}" width="24" height="34" rx="4" fill="#22262b"/>
+      <path d="M${l + 2} ${y(28)} L${l} ${y(112)} Q${l + 2} ${y(126)} ${l + 8} ${y(134)} L${l + 21} ${y(192)} Q${l + 25} ${d} ${l + 46} ${d} L${r - 46} ${d} Q${r - 25} ${d} ${r - 21} ${y(192)} L${r - 8} ${y(134)} Q${r - 2} ${y(126)} ${r} ${y(112)} L${r - 2} ${y(28)} Q${r - 4} ${y(20)} ${r - 14} ${y(20)} L${l + 14} ${y(20)} Q${l + 4} ${y(20)} ${l + 2} ${y(28)}Z" fill="#dfe4ea" stroke="#3a424c" stroke-width="2"/>
+      <path d="M${l + 17} ${y(130)} L${l + 30} ${y(188)} Q${X} ${y(196)} ${r - 30} ${y(188)} L${r - 17} ${y(130)} Q${X} ${y(121)} ${l + 17} ${y(130)}Z" fill="#8fa6bb" stroke="#3a424c" stroke-width="1.5"/>
+      <path d="M${l + 5} ${y(100)} L${l + 42} ${y(91)} L${l + 40} ${y(74)} L${l + 8} ${y(82)}Z M${r - 5} ${y(100)} L${r - 42} ${y(91)} L${r - 40} ${y(74)} L${r - 8} ${y(82)}Z" fill="#fff" stroke="#3a424c" stroke-width="1.5"/>
+      <path d="M${X - 50} ${y(92)} L${X + 50} ${y(92)} L${X + 40} ${y(54)} L${X - 40} ${y(54)}Z" fill="#4a535e"/><path d="M${X - 47} ${y(82)}H${X + 47}M${X - 45} ${y(73)}H${X + 45}M${X - 42} ${y(64)}H${X + 42}" stroke="#aab3bd" stroke-width="2"/>
+      <rect x="${X - 26}" y="${y(46)}" width="52" height="11" rx="1.5" fill="#fff" stroke="#3a424c"/><path d="M${l + 10} ${y(50)}H${X - 44}M${X + 44} ${y(50)}H${r - 10}" stroke="#7b8590" stroke-width="2"/>
+      ${zu ? "" : `<path d="M${l + 9} ${y(124)}L${sl + 14} ${y(120)}M${r - 9} ${y(124)}L${sr - 14} ${y(120)}" stroke="#22262b" stroke-width="6"/>`}
+      <rect x="${sl}" y="${y(148)}" width="${sb}" height="33" rx="5" fill="#22262b"/><rect x="${sr - sb}" y="${y(148)}" width="${sb}" height="33" rx="5" fill="#22262b"/>
+      <line x1="${X}" y1="${d}" x2="${X}" y2="${t}" stroke="${ROT}" stroke-width="3.5" stroke-linecap="round"/>
+      <line x1="20" y1="${B}" x2="384" y2="${B}" stroke="#3a424c" stroke-width="2"/>
+      ${hilf(r - 40, d, 352, d)}${pfeil(346, B - 1, 346, d, BLAU)}<g transform="translate(366 ${(B + d) / 2}) rotate(-90)">${txt(0, 6, m(auf(M.hoch)) + " hoch", 21, BLAU)}</g>
+      ${txt(X + 12, d - Math.max(a / 2, 9), `Antenne ${a} cm`, 15, ROT, 800, "start")}
+      ${hilf(sl, y(114), sl, B + 34)}${hilf(sr, y(114), sr, B + 34)}${pfeil(sl, B + 26, sr, B + 26, GRUEN)}${txt(X, B + 50, zu ? `ca. ${m(bs)} Spiegel angeklappt` : `${m(bs)} Spiegel ausgeklappt`, 21, GRUEN)}
+      ${txt(X, B + 72, `${m(M.breit)} nur das Blech, ohne Spiegel`, 15, "#4a535e", 600)}</svg>`;
+  }
+  // Wagen von der Seite, vorne links; Boden bei y = B, Stoßstange bei x = O
+  function wagen(O, B) {
+    const x = (v) => O + v, y = (h) => B - h, d = y(M.hoch);
+    const rad = (v) => `<path d="M${x(v - 41)} ${y(28)}V${y(34)}A41 41 0 0 1 ${x(v + 41)} ${y(34)}V${y(28)}Z" fill="#3a424c"/><circle cx="${x(v)}" cy="${y(34)}" r="34" fill="#22262b"/><circle cx="${x(v)}" cy="${y(34)}" r="20" fill="#c3cad2"/><circle cx="${x(v)}" cy="${y(34)}" r="5" fill="#4a535e"/>`;
+    return `<path d="M${x(494)} ${y(40)}H${x(506)}V${y(48)}" fill="none" stroke="#22262b" stroke-width="5"/><circle cx="${x(507)}" cy="${y(51)}" r="4.5" fill="#22262b"/>
+      <path d="M${x(6)} ${y(28)} Q${x(-1)} ${y(52)} ${x(2)} ${y(78)} Q${x(5)} ${y(98)} ${x(24)} ${y(106)} L${x(84)} ${y(126)} L${x(140)} ${y(188)} Q${x(155)} ${d} ${x(185)} ${d} L${x(462)} ${d + 1} Q${x(482)} ${d + 2} ${x(486)} ${y(188)} L${x(495)} ${y(100)} L${x(497)} ${y(36)} Q${x(497)} ${y(28)} ${x(488)} ${y(28)}Z" fill="#dfe4ea" stroke="#3a424c" stroke-width="2"/>
+      <path d="M${x(103)} ${y(130)} L${x(146)} ${y(180)} Q${x(150)} ${y(184)} ${x(158)} ${y(184)} L${x(202)} ${y(184)} L${x(202)} ${y(126)} L${x(106)} ${y(126)}Z M${x(218)} ${y(184)}H${x(318)}V${y(126)}H${x(218)}Z" fill="#8fa6bb" stroke="#3a424c" stroke-width="1.5"/>
+      <path d="M${x(210)} ${y(194)}V${y(32)}M${x(326)} ${y(194)}V${y(32)}M${x(128)} ${y(124)}Q${x(138)} ${y(80)} ${x(150)} ${y(32)}M${x(326)} ${y(118)}H${x(484)}" fill="none" stroke="#7b8590" stroke-width="1.5"/>
+      <path d="M${x(182)} ${y(112)}h18M${x(220)} ${y(112)}h18" stroke="#3a424c" stroke-width="5" stroke-linecap="round"/><path d="M${x(5)} ${y(92)}L${x(46)} ${y(108)}L${x(40)} ${y(92)}L${x(6)} ${y(80)}Z" fill="#fff" stroke="#3a424c" stroke-width="1.5"/><rect x="${x(484)}" y="${y(140)}" width="8" height="48" rx="2" fill="${ROT}"/>
+      ${rad(101)}${rad(394)}<rect x="${x(112)}" y="${y(148)}" width="17" height="33" rx="5" fill="#22262b"/>`;
+  }
+  const stabWeite = (h) => Math.sqrt(Math.max(M.stab * M.stab - h * h, 0)); // wie weit der schräge Stab nach hinten reicht
+  function seite() {
+    const a = ant(), B = 290, O = 24, x = (v) => O + v, y = (h) => B - h, d = y(M.hoch);
+    return `<svg viewBox="0 0 560 400" class="am-svg" role="img" aria-label="Transit von der Seite: ${m(M.lang)} lang, mit Anhängerkupplung bis ${m(M.langHaken)}"><rect width="560" height="400" fill="#fff"/>${wagen(O, B)}
+      <line x1="${x(180)}" y1="${d}" x2="${x(180 + stabWeite(a))}" y2="${d - a}" stroke="${ROT}" stroke-width="3" stroke-linecap="round"/>
+      <line x1="6" y1="${B}" x2="554" y2="${B}" stroke="#3a424c" stroke-width="2"/>
+      ${hilf(x(0), y(60), x(0), B + 34)}${hilf(x(M.lang), y(30), x(M.lang), B + 34)}${pfeil(x(0), B + 26, x(M.lang), B + 26, GRUEN)}${txt(x(248), B + 48, m(M.lang) + " ohne Anhängerkupplung", 20, GRUEN)}
+      ${hilf(x(0), B + 34, x(0), B + 82)}${hilf(x(M.langHaken), y(46), x(M.langHaken), B + 82)}${pfeil(x(0), B + 74, x(M.langHaken), B + 74, ROT)}${txt(x(256), B + 98, m(M.langHaken) + " mit Anhängerkupplung", 20, ROT)}</svg>`;
+  }
+
+
+  // Dach vergrößert, 1 cm = 4 Einheiten, Höhen ab Boden. Wölbung vorne ist nach den Fotos skizziert.
+  function dach(mit) {
+    const a = ant(), K = 4, X = (v) => (v - 130) * K, Y = (h) => (254 - h) * K, H = M.hoch, sp = H + a, w = 181 + Math.sqrt(Math.max(M.stab * M.stab - (sp - 205) * (sp - 205), 0));
+    return `<svg viewBox="0 0 760 330" class="am-svg" role="img" aria-label="${mit ? `Dach mit Antenne: Spitze ${m(auf(sp))} über dem Boden` : `Dach ohne Antenne: ${m(auf(H))} über dem Boden`}"><rect width="760" height="330" fill="#fff"/>
+      <path d="M0 330 L${X(152)} ${Y(190)} Q${X(162)} ${Y(199)} ${X(178)} ${Y(203)} Q${X(205)} ${Y(H)} ${X(240)} ${Y(H)} L760 ${Y(H)} L760 330Z" fill="#dfe4ea" stroke="#3a424c" stroke-width="3"/>
+      <path d="M${X(133)} 330 L${X(152)} ${Y(187)} L${X(158)} ${Y(187)} L${X(147)} 330Z" fill="#8fa6bb"/>
+      ${txt(X(270), Y(191), "Dach vom Transit", 20, "#4a535e", 700)}
+      <path d="M${X(168)} ${Y(200.6)} Q${X(176)} ${Y(205)} ${X(181)} ${Y(206)} L${X(183)} ${Y(203.4)}Z" fill="#22262b" stroke="#22262b" stroke-width="2"/>
+      ${mit ? `<line x1="${X(181)}" y1="${Y(205)}" x2="${X(w)}" y2="${Y(sp)}" stroke="#22262b" stroke-width="5" stroke-linecap="round"/><line x1="${X(181)}" y1="${Y(205)}" x2="${X(181 + (w - 181) * 0.24)}" y2="${Y(205 + (sp - 205) * 0.24)}" stroke="#22262b" stroke-width="11" stroke-linecap="round"/>
+      <g transform="translate(${X((181 + w) / 2) - 14} ${Y((205 + sp) / 2) - 14}) rotate(${(-Math.atan2(sp - 205, w - 181) * 180) / Math.PI})">${txt(0, 0, `Stab ${M.stab} cm lang`, 21, ROT)}</g>
+      ${hilf(X(w), Y(sp), X(312), Y(sp))}${pfeil(X(238), Y(H), X(238), Y(sp), ROT, 13)}${txt(X(241), Y(H + a / 2) + 8, `${a} cm hoch`, 24, ROT, 800, "start")}
+      ${txt(752, Y(sp) - 10, `Spitze: ${m(auf(sp))} über dem Boden`, 24, ROT, 800, "end")}`
+      : `<line x1="${X(183)}" y1="${Y(208)}" x2="${X(190)}" y2="${Y(219)}" stroke="#9aa3ae" stroke-width="1.5"/>${txt(X(136), Y(221), "Antennenfuß bleibt dran, ca. 3 cm", 20, "#4a535e", 700, "start")}
+      <line x1="${X(196)}" y1="${Y(210)}" x2="760" y2="${Y(210)}" stroke="${GRUEN}" stroke-width="3" stroke-dasharray="12 7"/>${txt(752, Y(210) - 12, "Garage 2,10 m", 22, GRUEN, 800, "end")}`}
+      ${txt(752, Y(H) + 30, `Dach: ${m(auf(H))} über dem Boden`, 24, BLAU, 800, "end")}</svg>`;
+  }
+  // Knick unten an der Rampe: Vorderräder schon unten, Hinterräder noch auf der Rampe → Dachmitte kommt höher über den Knick
+  const knick = (p) => (M.radstand / 2) * Math.sin(Math.atan(p / 100) / 2);
+  function rampe() {
+    const p = 10, w = (Math.atan(p / 100) * 180) / Math.PI, B = 300, XK = 300, r = M.radstand / 2, c = r * Math.cos((w * Math.PI) / 360), vx = XK - r, vy = B;
+    const hx = XK + r * Math.cos((w * Math.PI) / 180), hy = B - r * Math.sin((w * Math.PI) / 180), g = (Math.atan2(hy - vy, hx - vx) * 180) / Math.PI;
+    return `<svg viewBox="0 0 640 350" class="am-svg" role="img" aria-label="Am Knick der Rampe kommt das Dach höher"><rect width="640" height="350" fill="#fff"/>
+      <g transform="rotate(${g} ${vx} ${vy})">${wagen(vx - 101, B)}</g>
+      <path d="M0 ${B}H${XK}L640 ${B - (640 - XK) * p / 100}V350H0Z" fill="#aeb6bf"/>
+      <rect x="${XK - 12}" y="14" width="24" height="${B - 210 - 14}" fill="${ROT}"/>${txt(XK + 22, 36, "Garage 2,10 m", 20, ROT, 800, "start")}
+      ${txt(XK + 22, 60, "hier stößt das Dach an", 17, ROT, 700, "start")}${txt(XK, 335, "Knick am Ende der Rampe", 18)}${txt(630, 335, "Rampe", 18, "#14181d", 700, "end")}</svg>`;
+  }
+
+  const urteil = (h, schild) => schild < h ? ["am-nein", "Nein"] : schild - h < 8 ? ["am-knapp", `Knapp, nur ${String(Math.floor((schild - h) * 10) / 10).replace(".", ",")} cm Luft`] : ["am-ja", "Ja"];
+  function garage() {
+    const z = (s) => { const o = urteil(M.hoch, s), mit = urteil(M.hoch + ant(), s); return `<tr><td><b class="am-schild">${m(s)}</b></td><td><span class="am-u ${o[0]}">${o[1]}</span></td><td><span class="am-u ${mit[0]}">${mit[1]}</span></td></tr>`; };
+    return `<div class="tbl-wrap"><table class="tbl am-tab"><thead><tr><th>Schild</th><th>Antenne ab</th><th>Antenne dran</th></tr></thead><tbody>${[190, 200, 210, 220, 230, 250].map(z).join("")}</tbody></table></div>`;
+  }
+  const zahlen = () => `<div class="kpis am-kpis"><div class="kpi"><small>Höhe ohne Antenne</small><b>${m(auf(M.hoch))}</b></div><div class="kpi"><small>Höhe mit Antenne</small><b>${m(auf(M.hoch + ant()))}</b></div><div class="kpi"><small>Breite, Spiegel ausgeklappt</small><b>${m(M.spiegel)}</b></div><div class="kpi"><small>Breite, Spiegel angeklappt</small><b>ca. ${m(M.spiegelZu)}</b></div><div class="kpi"><small>Länge ohne Anhängerkupplung</small><b>${m(M.lang)}</b></div><div class="kpi"><small>Länge mit Anhängerkupplung</small><b>${m(M.langHaken)}</b></div></div>`;
+
+  function render(el) {
+    el.innerHTML = `<header class="vh"><div><h2>📏 Passt mein Auto?</h2><p class="muted">Außenmaße von deinem Ford Transit Custom, für Garage, Waschanlage und Baustelle.</p></div>${MOBIL ? "" : `<div class="row wrap"><button class="btn volt" data-a="druck">🖨 Karte fürs Auto drucken</button></div>`}</header>
+      ${zahlen()}
+      <div class="am-bilder am-drei"><figure><figcaption>Spiegel ausgeklappt</figcaption>${vorne()}</figure><figure><figcaption>Spiegel angeklappt</figcaption>${vorne(true)}</figure><figure><figcaption>Von der Seite</figcaption>${seite()}</figure></div>
+      <h3 class="ki-gruppe">Das Dach ganz nah</h3>
+      <div class="am-bilder am-zwei"><figure><figcaption>Mit Antenne</figcaption>${dach(true)}</figure><figure><figcaption>Ohne Antenne (Stab abgeschraubt)</figcaption>${dach(false)}</figure></div>
+      <div class="card"><h3>📡 Antenne</h3><p>Vorwärts legt sich der Stab nach hinten um. <b>Rückwärts kann er sich verhaken.</b> Vor einer niedrigen Einfahrt deshalb abschrauben.</p>
+        ${MOBIL ? "" : `<div class="row wrap"><label class="am-ein">Spitze über dem Dach <input type="number" inputmode="decimal" min="1" max="80" step="0.5" value="${ant()}"> cm</label><button class="btn volt" data-a="antenne">Speichern</button></div>`}</div>
+      <div class="card"><h3>⚠️ Garage 2,10 m mit Rampe</h3><p>Auf ebenem Boden bleiben 2,5 cm Luft. Am Knick der Rampe reicht das oft nicht: Bei 10 % Gefälle kommt das Dach dort rund <b>${Math.round(knick(10))} cm</b> höher.</p><div class="am-bilder am-eins"><figure>${rampe()}</figure></div>
+        <ol class="wa-ol"><li>Stab abschrauben.</li><li>Eine zweite Person schaut von der Seite auf Dach und Antennenfuß.</li><li>Zentimeter für Zentimeter fahren. Bei weniger als einem Finger Luft: stopp und zurück.</li><li>Leer steht das Auto höher als beladen. Darum auch leer prüfen.</li></ol></div>
+      <div class="card"><h3>🅿️ Garage und Parkhaus</h3>${garage()}<p class="muted">Bei „knapp“ lieber draußen bleiben: An der Rampe, an Rohren und an Lampen ist oft weniger Platz.</p></div>
+      <div class="card"><h3>🚿 Waschanlage</h3><ol class="wa-ol"><li><b>Schild lesen:</b> Die Höhe muss über ${m(auf(M.hoch))} liegen, am besten ab 2,20 m.</li><li><b>Antenne abschrauben.</b> Das schreibt Ford so vor.</li><li><b>Spiegel anklappen.</b> Dann ist das Auto ca. ${m(M.spiegelZu)} breit. Plane mindestens 2,20 m ein.</li><li><b>Scheibenwischer ausschalten.</b></li><li><b>Personal fragen</b>, ob Transporter und die Anhängerkupplung erlaubt sind.</li></ol></div>
+      <div class="card"><h3>🚧 Baustelle auf der Autobahn</h3><p>Es zählt die Breite <b>mit</b> Spiegeln, also <b>${m(M.spiegel)}</b>. Steht auf dem Schild für die linke Spur 2,00 m, 2,10 m oder 2,20 m, dann <b>rechts fahren</b>.</p></div>
+      <p class="muted"><small>Höhe, Länge und Breite ohne Spiegel: dein Fahrzeugschein. Breite mit Spiegeln: Ford-Betriebsanleitung. Antenne: von dir gemessen, der Fuß ist aus dem Foto geschätzt. Breite mit angeklappten Spiegeln: von englischen Transporter-Seiten, nicht von Ford. Bitte einmal nachmessen. Das Bild ist eine Zeichnung mit deinen Maßen. Dachträger oder Ladung auf dem Dach kommen dazu.</small></p>`;
+    if (MOBIL) return;
+    el.querySelector('[data-a="antenne"]').onclick = async () => { const v = Number(el.querySelector(".am-ein input").value); if (el.querySelector(".am-ein input").value && !(v > 0 && v <= 80)) return A.toast("Bitte eine Zahl zwischen 1 und 80 eingeben"); const s = A.settings(); s.automasse = Object.assign({}, s.automasse, { antenne: v || 0 }); await A.saveSettings(); render(el); A.toast("Gespeichert"); };
+    el.querySelector('[data-a="druck"]').onclick = () => window.KistenBild.druck("Passt mein Auto?", `<style>*{-webkit-print-color-adjust:exact;print-color-adjust:exact}.am-karte{border:2px solid #222;border-radius:4mm;padding:5mm;max-width:180mm}.am-karte h1{margin:0 0 3mm}.am-p{display:flex;gap:4mm;align-items:flex-end}.am-p div{flex:400}.am-p div:last-child{flex:560}.am-p svg{width:100%;display:block}.am-karte p{font-size:12pt;margin:2mm 0}</style>
+      <div class="am-karte"><h1>Mein Transit: die Maße</h1><div class="am-p"><div>${vorne()}</div><div>${vorne(true)}</div><div>${seite()}</div></div>
+      <p><b>Höhe:</b> ${m(auf(M.hoch))} ohne Antenne, ${m(auf(M.hoch + ant()))} mit Antenne</p><p><b>Garage 1,90 m und 2,00 m:</b> nein. <b>2,10 m:</b> sehr knapp, nur ohne Antenne.</p><p><b>Baustelle, linke Spur 2,00 bis 2,20 m:</b> nein, rechts fahren. Das Auto ist ${m(M.spiegel)} breit.</p><p><b>Waschanlage:</b> Antenne ab, Spiegel an, Wischer aus.</p></div>`);
+  }
+  window.AutoMasse = { M, vorne, seite, dach, rampe };
+  A.register("automasse", { render });
+})();

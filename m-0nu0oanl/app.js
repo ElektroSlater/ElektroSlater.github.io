@@ -177,7 +177,7 @@
     $$(".top nav a").forEach((a) => a.classList.toggle("on", a.dataset.n === name || (name === "projekt" && a.dataset.n === "home") || (name === "pruefen" && a.dataset.n === "home")));
     const main = $("#main"); main.innerHTML = ""; window.scrollTo(0, 0); $$(".unten").forEach((x) => x.remove());
     const v = { home, projekt: projektSeite, pruefen: pruefSeite, lernen, hilfe, einst: einstSeite, sicher: sicherSeite, geraete: geraeteListe }[name] || window.SLM.seiten[name] || (GER.seiten[name] ? (x, a) => geraetSeite(x, name, a) : home);
-    $$(".top nav a").forEach((a) => a.dataset.n === "geraete" && a.classList.toggle("on", name === "geraete" || !!GER.seiten[name]));
+    $$(".top nav a").forEach((a) => a.dataset.n === "geraete" && a.classList.toggle("on", name === "geraete" || (!!GER.seiten[name] && name !== "automasse")));
     await v(main, arg ? decodeURIComponent(arg) : undefined);
   }
 
@@ -208,7 +208,7 @@
     d.onclick = zu; window.addEventListener("hashchange", zu); document.body.append(d);
   }
   async function geraetSeite(el, name, arg) {
-    el.innerHTML = `<a href="#geraete">‹ Alle Geräte</a><div class="geraete"></div>`;
+    el.innerHTML = `${name === "automasse" ? `<a href="#home">‹ Start</a>` : `<a href="#geraete">‹ Alle Geräte</a>`}<div class="geraete"></div>`;
     const g = $(".geraete", el); await GER.seiten[name].render(g, arg);
     // Links auf Seiten, die es nur im Büro gibt, ausblenden
     const putzen = () => { $$("img", g).forEach((x) => { x.hidden = true; }); $$('[data-a="pdf"]', g).forEach((x) => (x.hidden = true)); $$('a[href^="#"]', g).forEach((a) => { const z = a.getAttribute("href").slice(1).split("/")[0]; if (z && !GER.seiten[z]) a.hidden = true; }); };
@@ -230,6 +230,7 @@
       <div class="kacheln"><a class="kachel volt" href="#" data-a="neu"><span>📐</span><b>Neues Aufmaß</b><small>Kunde wählen, los geht's</small></a>
       <a class="kachel" href="#fahrten"><span>🚐</span><b>Fahrt eintragen</b><small>Arbeit, Kunde, OBI, privat</small></a>
       <a class="kachel" href="#belege"><span>📷</span><b>Beleg fotografieren</b><small>Einkauf, Tanken, Essen</small></a>
+      <a class="kachel" href="#automasse"><span>📏</span><b>Passt mein Auto?</b><small>Garage, Waschanlage, Baustelle</small></a>
       <a class="kachel" href="#geraete"><span>🧰</span><b>Geräte-Anleitungen</b><small>Duspol, METRALINE, PeakTech …</small></a>
       <a class="kachel" href="#lernen"><span>📚</span><b>Lernen</b><small>Karteikarten & Quiz</small></a>
       <a class="kachel sicher" href="#sicher"><span>⚡</span><b>Vor dem Arbeiten</b><small>Freischalten – Checkliste, 2 Minuten</small></a></div>
@@ -1493,7 +1494,7 @@
   function einstSeite(el) {
     const e = einst();
     const pb = preiseBuero(), kb = kundenBuero();
-    el.innerHTML = `<h1>⚙️ Einstellungen</h1><p class="muted" style="margin-top:-6px">App-Version <b>32</b> (19.12.2026) – steht hier eine kleinere Zahl: App ganz schließen und neu öffnen.</p><div class="card"><h3>💶 Preise fürs Schnell-Angebot</h3><p class="muted">${pb ? `Aus deinem Büro, Stand ${dDE(kb.stand)} · Anfahrt ${eur(pb.anfahrt)} · ${pb.kleinunternehmer ? "Kleinunternehmer (keine USt)" : "mit 19 % USt"}.` : "Noch keine Preise auf diesem Gerät."} Preise änderst du am Mac (Einstellungen → Preise). Sie kommen mit „🔄 Kunden aus dem Büro laden“ – privat über deine iCloud, nicht übers Internet.</p></div>
+    el.innerHTML = `<h1>⚙️ Einstellungen</h1><p class="muted" style="margin-top:-6px">App-Version <b>38</b> (26.12.2026) – steht hier eine kleinere Zahl: App ganz schließen und neu öffnen.</p><div class="card"><h3>💶 Preise fürs Schnell-Angebot</h3><p class="muted">${pb ? `Aus deinem Büro, Stand ${dDE(kb.stand)} · Anfahrt ${eur(pb.anfahrt)} · ${pb.kleinunternehmer ? "Kleinunternehmer (keine USt)" : "mit 19 % USt"}.` : "Noch keine Preise auf diesem Gerät."} Preise änderst du am Mac (Einstellungen → Preise). Sie kommen mit „🔄 Kunden aus dem Büro laden“ – privat über deine iCloud, nicht übers Internet.</p></div>
       <div class="card"><h3>🔒 PIN</h3><p class="muted">Die App fragt beim Öffnen und nach ${SPERR_MIN} Minuten Pause nach deiner PIN.</p><button class="btn" data-a="pinneu">PIN ändern</button></div>
       <div class="card"><label class="row"><input type="checkbox" data-e="sprache"> App sagt nach jeder Ansage, was sie gespeichert hat</label></div>
       <div class="card"><h3>Gut zu wissen</h3><p class="muted">Alle Aufmaße und Fotos bleiben nur auf diesem Gerät, bis du sie ans Büro sendest. Die App funktioniert ohne Internet. Speicher: <span class="spe">…</span></p></div>`;

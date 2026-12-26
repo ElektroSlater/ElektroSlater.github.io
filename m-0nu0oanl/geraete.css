@@ -56,6 +56,12 @@
 .geraete .list li a{display: block; padding: 11px 4px; border-bottom: 1px solid var(--line); text-decoration: none;}
 .geraete .list li a small,.geraete .list li small{display: block; color: var(--muted); font-size: 13px;}
 .geraete .list li:last-child a{border-bottom: 0;}
+.geraete .kpis{display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px;}
+@media (max-width: 1000px){.geraete .kpis{grid-template-columns: 1fr 1fr;}}
+.geraete .kpi{background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px;}
+.geraete .kpi small{color: var(--muted); font-size: 12.5px; display: block;}
+.geraete .kpi b{font-size: 24px; letter-spacing: -.02em; display: block; margin-top: 4px;}
+.geraete .kpi em{font-style: normal; font-size: 12.5px; color: var(--muted);}
 .geraete .chip{background: var(--bg-2); border: 1px solid var(--line-2); color: var(--text); border-radius: 999px; padding: 9px 16px; font: 500 15px "Inter", sans-serif; cursor: pointer; min-height: 42px; width: auto;}
 .geraete .chip.on{background: var(--volt); color: var(--volt-ink); border-color: var(--volt); font-weight: 600;}
 .geraete .chip i{font-style: normal; background: rgba(0,0,0,.25); border-radius: 99px; padding: 0 7px; margin-left: 4px; font-size: 12px;}
@@ -92,6 +98,7 @@
 .geraete .g-tbl td{vertical-align: top;}
 @media (max-width: 700px){.geraete .g-tbl th{width: 110px;}}
 .geraete .pb-thumb{width: 56px; height: 56px; object-fit: contain; background: #fff; border-radius: 8px; border: 1px solid rgba(0,0,0,.12); cursor: zoom-in; vertical-align: middle; flex: none;}
+.geraete .ki-gruppe{margin: 22px 0 4px;}
 .geraete .bx-svg{width: 96px; height: 72px; display: block;}
 .geraete .pill{display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(255,255,255,.25); white-space: nowrap;}
 .geraete .pill.ok{border-color: #1f9d55; color: #2ecc71;}
@@ -154,3 +161,29 @@
 .geraete .fi-n{margin-top: 10px;}
 .geraete .fi-g{margin-top: 10px;}
 @media (max-width: 600px){.geraete .fi-z{grid-template-columns: 1fr; gap: 6px;}}
+.geraete .am-bilder{display: grid; grid-template-columns: 400fr 560fr; gap: 14px; margin: 14px 0;}
+.geraete .am-bilder figure{margin: 0; background: #fff; border-radius: 16px; padding: 14px;}
+.geraete .am-bilder figcaption{color: #14181d; font-weight: 700; font-size: 16px;}
+.geraete .am-svg{width: 100%; height: auto; display: block;}
+@media (max-width: 760px){.geraete .am-bilder{grid-template-columns: 1fr;}}
+.geraete .am-tab td{padding: 10px;}
+.geraete .am-schild{display: inline-block; min-width: 74px; text-align: center; padding: 6px 8px; border: 3px solid #d32f2f; border-radius: 10px; background: #fff; color: #14181d; font-size: 16px;}
+.geraete .am-u{font-weight: 700;}
+.geraete .am-nein{color: var(--bad);}
+.geraete .am-knapp{color: var(--volt);}
+.geraete .am-ja{color: var(--ok);}
+.geraete .am-ein{display: inline-flex; flex-direction: row; flex-wrap: nowrap; align-items: center; margin: 0; gap: 10px; font-size: 17px;}
+.geraete .am-ein input{width: 110px; font-size: 18px;}
+.geraete .am-zwei{grid-template-columns: 1fr 1fr;}
+.geraete .am-eins{grid-template-columns: minmax(0, 720px);}
+@media (max-width: 760px){.geraete .am-zwei,.geraete .am-eins{grid-template-columns: 1fr;}}
+@media (max-width: 600px){.geraete .am-tab{min-width: 0; width: 100%;}
+.geraete .am-tab th{white-space: normal; letter-spacing: .04em; padding: 8px 6px;}
+.geraete .am-tab td{padding: 9px 6px;}}
+.geraete .am-kpis{grid-template-columns: repeat(3, 1fr);}
+.geraete .am-schild{white-space: nowrap;}
+.geraete .am-drei{grid-template-columns: 400fr 400fr 560fr;}
+@media (max-width: 1000px){.geraete .am-drei{grid-template-columns: 1fr 1fr;}
+.geraete .am-drei figure:last-child{grid-column: 1 / -1;}}
+@media (max-width: 600px){.geraete .am-drei,.geraete .am-kpis{grid-template-columns: 1fr;}
+.geraete .am-kpis{grid-template-columns: 1fr 1fr;}}
